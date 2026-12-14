@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Regno Apps</title>
+  <script>
+    // Set theme before first paint
+    document.documentElement.dataset.theme = localStorage.getItem('regno-theme') || 'dark';
+  </script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Regno Apps</h1>
+    <input id="search" type="search" placeholder="Search apps…" aria-label="Search apps">
+    <button id="theme" type="button" aria-label="Toggle theme">◐</button>
+  </header>
+  <main>
+    <div id="grid" class="grid"></div>
+    <p id="empty" hidden>No apps match your search.</p>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

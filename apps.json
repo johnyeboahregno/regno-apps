@@ -1,0 +1,8 @@
+[
+  { "name": "Regno Lists", "icon": "📝", "url": "https://lists.example.com", "summary": "Create and manage lists and tasks." },
+  { "name": "Regno Chats", "icon": "💬", "url": "https://chats.example.com", "summary": "Chat with people and AI assistants." },
+  { "name": "Regno Jobs", "icon": "🧰", "url": "https://jobs.example.com", "summary": "Track and run jobs." },
+  { "name": "Agents Office", "icon": "🏢", "url": "https://agents.example.com", "summary": "Workspace for managing your AI agents." },
+  { "name": "Christmas List", "icon": "🎄", "url": "https://christmas.example.com", "summary": "Gift ideas and wish lists for the holidays." },
+  { "name": "Life Line", "icon": "🧬", "url": "https://lifeline.example.com", "summary": "A timeline of life events and milestones." }
+]
