@@ -8,7 +8,7 @@ Architecture: [ADR 0001](../adr/0001-mothership-sso.md).
 
 ## Phase 2: Gate apps through the Mothership (repo: regno-ai)
 - Add app mode to `packages/auth/src/gate.ts` and `apps/mothership/src/lib/server/web-gate.ts` (`X-Regno-App`).
-- Add per-app authorisation (ADR open question 1).
+- Add per-app allow-lists of Mothership accounts (an app with no list lets nobody in), with an admin screen to edit them.
 - Write failing tests first, alongside the existing `web-gate.test.ts`. The Architect path must stay unchanged.
 
 ## Phase 3: Launcher on SvelteKit and k3s (repo: regno-apps)
@@ -22,7 +22,7 @@ Architecture: [ADR 0001](../adr/0001-mothership-sso.md).
 
 ## Phase 4: Move the existing apps to SSO (separate issues and PRs in each repo)
 - familychat.regno.ai: replace its own login with the gate, then retire the Secret `regno-chats-auth`.
-- list.regno.ai: depends on ADR open question 3 (whether to keep the secret link for guests).
+- list.regno.ai: guests get Mothership accounts on the list's allow-list, then the secret link is retired.
 
 ## Rules
 - No AI features are included, so shadow mode does not apply. If any are added later, they ship in shadow mode first.

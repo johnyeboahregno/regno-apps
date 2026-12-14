@@ -1,6 +1,6 @@
 # ADR 0001: Regno apps sign in through the Mothership (SSO)
 
-- Status: Proposed (awaiting owner approval)
+- Status: Accepted (owner, 2026-12-14)
 - Date: 2026-12-14
 - Plan: [docs/plans/apps-launcher.md](../plans/apps-launcher.md)
 
@@ -29,13 +29,14 @@ password, which gives SSO. The Mothership session cookie never leaves the Mother
 **The gap:** the gate only knows Architects. It requires `X-Regno-Architect` and only lets in that Architect's
 owner. An app such as apps.regno.ai has no Architect.
 
-## Decision (proposed)
+## Decision
 1. **The Mothership is the identity provider for all Regno apps.** It uses the same accounts, login screen and
    revocation as code.regno.ai. Apps store no passwords of their own.
 2. **Generalise the web gate to apps (regno-ai change).** Add an app mode next to the Architect mode:
    - Caddy sends `X-Regno-App: <slug>` instead of `X-Regno-Architect`.
    - Tokens carry `app` instead of `arch`, and the audience stays `gate:<host>`.
-   - Authorisation for an app is set in the Mothership (see open question 1).
+   - Authorisation uses a **per-app allow-list of Mothership accounts kept in the Mothership**. An app with
+     no list lets nobody in.
    - The Architect path is unchanged and keeps its tests.
 3. **Gate apps at Caddy, like code.regno.ai.** Each app gets a Caddy block with `forward_auth` to the Mothership
    and passes `/_regno/gate/exchange` through to it. The app trusts `X-Regno-User` from Caddy, and only Caddy can
@@ -43,13 +44,13 @@ owner. An app such as apps.regno.ai has no Architect.
 4. **apps.regno.ai is the first app on the gate.** After that, familychat.regno.ai and list.regno.ai move to the
    gate in their own issues and PRs, and `regno-chats-auth` is then retired.
 
-## Open questions for the owner
-1. Who may open each app? Options: any Mothership account, Mothership admins only, or a per-app allow-list kept in
-   the Mothership.
-2. Where is the shared Caddyfile that fronts the k3s apps, and should the app blocks be written by a deploy script
-   (like the web CLI's `# BEGIN REGNO WEB CLI` block) or by hand?
-3. list.regno.ai is shared through a secret link with people who have no Regno account. Should it keep the link for
-   them, or should they get Mothership accounts?
+## Owner decisions (2026-12-14)
+1. Access: a per-app allow-list of Mothership accounts.
+2. list.regno.ai guests get Mothership accounts, and the secret link is retired when the list moves to SSO.
+
+## Still open
+- Where is the shared Caddyfile that fronts the k3s apps, and should the app blocks be written by a deploy script
+  (like the web CLI's `# BEGIN REGNO WEB CLI` block) or by hand?
 
 ## Consequences
 - One account and one sign-in across apps. Changing a password or signing out everywhere in the Mothership locks
