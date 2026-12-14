@@ -1,0 +1,27 @@
+/* Regno UI themes, copied verbatim from regno-ai design/themes/ui/dark.json (Midnight, the default) and light.json
+   (Daylight). Style only with these tokens; never hard-code a colour that exists here. */
+:root, [data-theme='dark'] {
+  --bg: #0a0c16; --bg-deep: #06070f; --bg-alt: #0d1023; --panel: #12152a; --panel-2: #181c36;
+  --line: #232745; --line-soft: #1a1e35; --ink: #eef0fa; --ink-dim: #a6abc7; --ink-faint: #666c8f;
+  --signal: #6c5ce7; --signal-2: #8d7bff; --signal-blue: #4f8dff; --brand-purple: #7c3aed;
+  --telemetry: #f0a944; --gold: #ffd166; --good: #34d399; --danger: #f0555a;
+  --r: 12px; --r-sm: 8px; --maxw: 1240px;
+  --display: 'Inter', -apple-system, 'Segoe UI', sans-serif;
+  --body: 'Inter', -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', monospace;
+  --signal-glow: rgba(108, 92, 231, 0.35); --signal-bg: rgba(108, 92, 231, 0.08);
+  --signal-hover: rgba(108, 92, 231, 0.05); --signal-active-glow: rgba(108, 92, 231, 0.30);
+  --brand-glow: rgba(108, 92, 231, 0.40); --nav-bg: rgba(10, 12, 22, 0.90); --on-signal: #ffffff;
+}
+[data-theme='light'] {
+  --gold: #8a5a00; --telemetry: #b06a00; --bg: #f3f5fa; --bg-deep: #e8ebf4; --bg-alt: #ffffff;
+  --panel: #ffffff; --panel-2: #eef1f8; --line: #e2e6f0; --line-soft: #eceff6;
+  --ink: #171b2c; --ink-dim: #4b5268; --ink-faint: #8a91ab; --signal: #5b4be0; --signal-2: #7b6bff;
+  --signal-glow: rgba(91, 75, 224, 0.28); --signal-bg: rgba(91, 75, 224, 0.10);
+  --signal-hover: rgba(91, 75, 224, 0.06); --signal-active-glow: rgba(91, 75, 224, 0.22);
+  --brand-glow: rgba(91, 75, 224, 0.30); --nav-bg: rgba(243, 245, 250, 0.92); --on-signal: #ffffff;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--body); }
+:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
