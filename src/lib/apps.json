@@ -1,0 +1,5 @@
+[
+  { "name": "Christmas List", "icon": "🎄", "url": "https://list.regno.ai", "summary": "Shared Christmas list with links, prices and photos." },
+  { "name": "Family Chat", "icon": "💬", "url": "https://familychat.regno.ai", "summary": "Personal chat app: imported ChatGPT, Claude and Gemini history, and chat with Claude." },
+  { "name": "Web CLI", "icon": "⌨️", "url": "https://code.regno.ai", "summary": "Regnocode in the browser, with the Architect's agents." }
+]

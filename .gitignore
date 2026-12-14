@@ -1,0 +1,8 @@
+node_modules/
+.svelte-kit/
+build/
+# Maintained by Regno (regno login); local to this clone.
+AGENTS.md
+.claude/rules/regno.md
+test-results/
+playwright-report/
