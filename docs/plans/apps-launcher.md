@@ -1,18 +1,30 @@
-# Apps launcher
+# Apps launcher (apps.regno.ai)
 
-Single-page app that lists every Regno app with its icon, link and summary.
+Single-page app that lists every Regno app with its icon, link and summary, behind the Regno sign-in (SSO).
+Architecture: [ADR 0001](../adr/0001-mothership-sso.md).
 
-## Phase 1: Static launcher (this change)
+## Phase 1: Static launcher (done on `feature/apps-launcher`, not deployed)
 - Card grid driven by `apps.json` (name, icon, url, summary), search, dark/light toggle.
-- No build step, no AI features, no backend.
 
-## Phase 2: Real data and design system
-- Replace placeholder names, URLs, summaries and icons in `apps.json`.
-- Adopt the approved themes and tokens from `design/` and the Regno logos.
+## Phase 2: Gate apps through the Mothership (repo: regno-ai)
+- Add app mode to `packages/auth/src/gate.ts` and `apps/mothership/src/lib/server/web-gate.ts` (`X-Regno-App`).
+- Add per-app authorisation (ADR open question 1).
+- Write failing tests first, alongside the existing `web-gate.test.ts`. The Architect path must stay unchanged.
 
-## Phase 3: Deploy
-- Serve the static files alongside the other Regno apps.
+## Phase 3: Launcher on SvelteKit and k3s (repo: regno-apps)
+- Rebuild the launcher in SvelteKit (the Regno standard for web UIs) with the approved design tokens and logos.
+- Show the signed-in user from `X-Regno-User`, with a sign-out link to the Mothership.
+- Add a k3s manifest (namespace, deployment, service, Traefik ingress for apps.regno.ai) and a holding page, like
+  regno-chats and regno-lists.
+- Add a Caddy block for apps.regno.ai: `forward_auth` to the Mothership and `/_regno/gate/exchange` passed through.
+- Replace the placeholder entries in `apps.json` with the real apps: list.regno.ai, familychat.regno.ai,
+  code.regno.ai, and others.
 
-## Notes
-- No AI features are included, so shadow mode does not apply. If any are added later (e.g. AI-written summaries), they ship in shadow mode first.
+## Phase 4: Move the existing apps to SSO (separate issues and PRs in each repo)
+- familychat.regno.ai: replace its own login with the gate, then retire the Secret `regno-chats-auth`.
+- list.regno.ai: depends on ADR open question 3 (whether to keep the secret link for guests).
+
+## Rules
+- No AI features are included, so shadow mode does not apply. If any are added later, they ship in shadow mode first.
+- Nothing is deployed to production without the owner's explicit approval.
 - GitHub issues (one per phase, with labels repo:, customer:, agentic, area:, branch:) are not yet opened.
