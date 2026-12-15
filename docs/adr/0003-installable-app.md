@@ -11,7 +11,7 @@ servers have no sign-in, so behind the gate they would get a redirect or 401 and
 
 ## Decision
 1. `static/manifest.webmanifest` and four PNG icons in `static/icons` (192, 512, maskable 512, Apple 180), drawn from the
-   Regno brand mark on the Midnight background by `scripts/make-icons.mjs`. `src/app.html` links them, sets `theme-color` and
+   Regno brand mark (the owner's white logo, recoloured Regno blue `--signal-blue`) on the Midnight background by `scripts/make-icons.mjs`. `src/app.html` links them, sets `theme-color` and
    the Apple home-screen tags; the Content-Security-Policy gains `manifest-src 'self'`.
 2. A third ingress, `regno-apps-install`, serves **exactly** those five paths without the `gate` middleware (still with the
    security headers and the holding page). Exact paths, not a prefix, so nothing else is reachable without signing in.
