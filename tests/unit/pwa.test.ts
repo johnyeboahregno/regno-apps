@@ -1,11 +1,11 @@
 // The launcher is installable on phones (ADR 0003): a web app manifest with the icons browsers require, every icon file
-// present at its stated size, and each one (plus the manifest) served outside the sign-in gate in deploy/k8s/app.yaml.
+// present at its stated size, and each one (plus the manifest) a static file, which is served before the sign-in check (ADR 0004)
+// so browsers and Google's icon fetcher can read it without signing in; tests/e2e/auth.spec.ts checks that over HTTP.
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const manifest = JSON.parse(readFileSync('static/manifest.webmanifest', 'utf8'));
 const html = readFileSync('src/app.html', 'utf8');
-const k8s = readFileSync('deploy/k8s/app.yaml', 'utf8');
 /** Width and height from a PNG's IHDR chunk. */
 const pngSize = (file: string) => { const b = readFileSync(file); return `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`; };
 
@@ -32,11 +32,8 @@ describe('installable app', () => {
     expect(html).toContain('<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />');
   });
 
-  it('serves the manifest and every icon outside the gate, and only files that exist', () => {
+  it('ships the manifest and every icon as static files (public: served before the sign-in check)', () => {
     const files = ['/manifest.webmanifest', ...manifest.icons.map((i: any) => i.src), '/icons/apple-touch-icon.png'];
-    for (const f of files) {
-      expect(existsSync(`static${f}`), f).toBe(true);
-      expect(k8s, f).toContain(`path: ${f}, pathType: Exact`);
-    }
+    for (const f of files) expect(existsSync(`static${f}`), f).toBe(true);
   });
 });

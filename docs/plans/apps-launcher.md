@@ -55,6 +55,11 @@ Architecture: [ADR 0001](../adr/0001-mothership-sso.md).
 - Not done: other apps' versions and deploy times. They need each app to report them (for example a `/version` endpoint);
   until then the page says so.
 
+## Sign in with Regno (#17, 2026-12-15)
+- The owner moved every Regno app to regno-oidc at auth.regno.ai (regno-ai `docs/architecture/regno-oidc.md`, #349).
+  apps.regno.ai now signs in there itself, as familychat does, and the Mothership gate of phases 2 and 3 is removed from it
+  ([ADR 0004](../adr/0004-sign-in-with-regno.md)). The Mothership gate's app mode stays in regno-ai until #349 retires it.
+
 ## Phase 4: Move the existing apps to SSO (separate issues and PRs in each repo)
 - familychat.regno.ai (regno-platform/regno-chats#10): replace its own login with the gate, then retire the Secret `regno-chats-auth`.
 - list.regno.ai (regno-lists#3): guests get Mothership accounts on the list's allow-list, then the secret link is retired.

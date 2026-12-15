@@ -1,6 +1,6 @@
 # ADR 0001: Regno apps sign in through the Mothership (SSO)
 
-- Status: Accepted (owner, 2026-12-14)
+- Status: Superseded for apps.regno.ai by [ADR 0004](0004-sign-in-with-regno.md) (2026-12-15): Regno apps sign in at auth.regno.ai. Was accepted by the owner on 2026-12-14.
 - Date: 2026-12-14
 - Plan: [docs/plans/apps-launcher.md](../plans/apps-launcher.md)
 
