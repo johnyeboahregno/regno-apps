@@ -30,7 +30,8 @@ echo "== Deploy"
 /usr/local/sbin/regno-job-apps-update
 
 echo
-echo "== Done. Still needed if not yet done (see docs/deploy.md):"
-echo "   1. The Mothership needs the app mode of the web gate (regno-ai #333): deployed on 2026-12-14."
-echo "   2. Your account on the allow-list: PUT /api/apps/apps/access (docs/deploy.md)."
-echo "   3. A Caddy route for apps.regno.ai, the same as list.regno.ai's, and a proxied Cloudflare DNS record."
+echo "== Done. Still needed if not yet done (docs/deploy.md, \"Sign in with Regno: set up once\"):"
+echo "   1. The app registered at auth.regno.ai (regno-oidc-admin add-app apps) and the Secrets regno-apps-oidc and"
+echo "      regno-apps-session. Without them every page answers 503."
+echo "   2. Members: regno-oidc-admin add-member apps <email>. Only members get in."
+echo "   3. kubectl apply does not delete objects removed from app.yaml: delete them by hand (docs/deploy.md, History)."
