@@ -8,6 +8,9 @@ styled with the Regno UI themes Midnight (dark, default) and Daylight (light) fr
   [`src/lib/apps.ts`](src/lib/apps.ts) at build time, so a bad entry fails the tests and the build.
 - The page: [`src/routes/+page.svelte`](src/routes/+page.svelte), rendered per request (it shows who is signed in), with
   search and a theme toggle that is remembered in `localStorage` and applied before first paint.
+- The dashboard: [`src/routes/dashboard`](src/routes/dashboard), at `/dashboard`. Shows who is signed in, live app health
+  (probed server-side, pushed over Server-Sent Events from `/dashboard/events`), recently opened apps (this browser only) and
+  this build's version. Details: [docs/plans/apps-launcher.md](docs/plans/apps-launcher.md), "Phase 3b".
 - Content-Security-Policy: set in `vite.config.ts`. The one inline script in `src/app.html` is allowed by its hash.
 
 ## Develop

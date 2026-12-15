@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { filterApps, isImageIcon, logoFor, readTheme, THEME_KEY, type Theme } from '#lib/apps.ts';
+  import { parseRecent, RECENT_KEY, recordOpen } from '#lib/recent.ts';
 
   let { data } = $props();
   let query = $state('');
@@ -10,6 +11,14 @@
   onMount(() => {
     try { theme = readTheme(localStorage.getItem(THEME_KEY)); } catch { /* storage blocked: keep dark */ }
   });
+
+  // Remembered in this browser only, for the dashboard's "Recently opened".
+  function opened(name: string) {
+    try {
+      const list = recordOpen(parseRecent(localStorage.getItem(RECENT_KEY)), name, Date.now());
+      localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+    } catch { /* not remembered */ }
+  }
 
   function toggleTheme() {
     theme = theme === 'dark' ? 'light' : 'dark';
@@ -24,6 +33,7 @@
   <img class="logo" src={logoFor(theme)} alt="Regno" width="123" height="24" />
   <h1>Apps</h1>
   {#if data.user}<span class="user" title="Signed in with the Regno sign-in">{data.user}</span>{/if}
+  <a class="nav" href="/dashboard">Dashboard</a>
   <input type="search" placeholder="Search apps…" aria-label="Search apps" bind:value={query} />
   <button type="button" onclick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>◐</button>
 </header>
@@ -33,7 +43,7 @@
     <ul class="grid">
       {#each shown as app (app.name)}
         <li>
-          <a class="card" href={app.url} target="_blank" rel="noopener noreferrer">
+          <a class="card" href={app.url} target="_blank" rel="noopener noreferrer" onclick={() => opened(app.name)}>
             <span class="icon" aria-hidden="true">
               {#if isImageIcon(app.icon)}<img src={app.icon} alt="" width="32" height="32" />{:else}{app.icon}{/if}
             </span>
@@ -55,6 +65,7 @@
     background: var(--nav-bg); border-bottom: 1px solid var(--line); backdrop-filter: blur(8px);
   }
   .logo { height: 24px; width: auto; }
+  .nav { color: var(--ink); }
   .user { color: var(--ink-dim); font: 0.8rem var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 30vw; }
   h1 { margin: 0; flex: 1; font: 600 1.1rem var(--display); color: var(--ink-dim); }
   input, button {

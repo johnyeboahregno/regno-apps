@@ -25,6 +25,19 @@ Architecture: [ADR 0001](../adr/0001-mothership-sso.md).
   things listed under "What is not verified yet" in docs/deploy.md.
 - Add the remaining apps to `apps.json` once their addresses are known (for example Life Line, Agents Office and Jobs).
 
+## Phase 3b: Dashboard (`feature/dashboard`, not deployed)
+- `/dashboard`, behind the same Traefik sign-in as the launcher. Four parts:
+  - **You**: the signed-in email (`X-Regno-User`). The page says each app decides for itself who may open it: the launcher
+    cannot read the Mothership's per-app allow-lists, so it does not claim to show them.
+  - **App health**: the server probes every app in `apps.json` (`src/lib/status.ts`: HEAD, redirects not followed, under 500 is
+    up, 4 s timeout) and streams the result over Server-Sent Events at `/dashboard/events` every 20 s. One shared 15 s cache,
+    so any number of open dashboards cause one probe per app per 15 s.
+  - **Recently opened**: kept in the browser's `localStorage` (`src/lib/recent.ts`), recorded when a card is opened from the
+    launcher or the dashboard. Nothing is stored on the server.
+  - **This build**: version, short commit and build time, set at build time (`define` in `vite.config.ts`).
+- Not done: other apps' versions and deploy times. They need each app to report them (for example a `/version` endpoint);
+  until then the page says so.
+
 ## Phase 4: Move the existing apps to SSO (separate issues and PRs in each repo)
 - familychat.regno.ai (regno-platform/regno-chats#10): replace its own login with the gate, then retire the Secret `regno-chats-auth`.
 - list.regno.ai (regno-lists#3): guests get Mothership accounts on the list's allow-list, then the secret link is retired.

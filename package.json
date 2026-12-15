@@ -1,6 +1,7 @@
 {
   "name": "regno-apps",
   "private": true,
+  "version": "0.2.0",
   "description": "apps.regno.ai: launcher for every Regno app (SvelteKit)",
   "type": "module",
   "engines": {
