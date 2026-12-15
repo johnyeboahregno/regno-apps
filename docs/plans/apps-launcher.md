@@ -35,6 +35,13 @@ Architecture: [ADR 0001](../adr/0001-mothership-sso.md).
   email is in a footer. `tests/e2e/launcher.spec.ts` checks the header rows, icon placement and no sideways scroll on desktop
   and phone.
 
+## Phase 3d: The Courtly VPS apps (`feat/courtly-server-apps`)
+- The Courtly VPS (Docker Compose behind Courtly's Caddy; no SSH access from the agent) was surveyed on 2026-12-15 from the
+  repositories that deploy to it (`VPS_HOST` in their workflows), Courtly's `docker/caddy/Caddyfile`, and a request to each
+  host. Added: ASH (ash.regno.ai), Courtly (play.courtly.win; live.courtly.org.uk is the same app), KOVA (kova.regno.ai),
+  Life Line (lifeline.regno.ai), OFIE (ofie.regno.ai), Okyema (john.okyema.work) and SIKA, the StudyFund app (uni.sika.digital).
+- Not added because they did not answer: play.courtly.org, vault.kova.regno.ai and studyfund.app.
+
 ## Phase 3b: Dashboard (`feature/dashboard`, not deployed)
 - `/dashboard`, behind the same Traefik sign-in as the launcher. Four parts:
   - **You**: the signed-in email (`X-Regno-User`). The page says each app decides for itself who may open it: the launcher
