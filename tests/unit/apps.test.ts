@@ -1,3 +1,4 @@
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import raw from '../../src/lib/apps.json';
 import { filterApps, isImageIcon, logoFor, parseApps, readTheme } from '../../src/lib/apps.ts';
@@ -19,6 +20,24 @@ describe('apps.json', () => {
   it('is valid: every app has a name, icon, https link and summary, with no duplicates', () => {
     const apps = parseApps(raw);
     expect(apps.length).toBeGreaterThan(0);
+  });
+});
+
+describe('app icons', () => {
+  it('every icon that is a path on this site is a real PNG in static/', () => {
+    const png = [0x89, 0x50, 0x4e, 0x47];
+    const paths = (raw as { icon: string }[]).map((a) => a.icon).filter((icon) => icon.startsWith('/'));
+    expect(paths.length).toBeGreaterThan(0);
+    for (const icon of paths) {
+      const file = `static${icon}`;
+      expect(existsSync(file), file).toBe(true);
+      expect([...readFileSync(file).subarray(0, 4)], file).toEqual(png);
+      expect(statSync(file).size, `${file} should be a small icon`).toBeLessThan(20_000);
+    }
+  });
+  it('no icon file is left unused', () => {
+    const used = new Set((raw as { icon: string }[]).map((a) => a.icon));
+    for (const file of readdirSync('static/icons/apps')) expect(used.has(`/icons/apps/${file}`), file).toBe(true);
   });
 });
 

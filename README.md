@@ -6,6 +6,10 @@ styled with the Regno UI themes Midnight (dark, default) and Daylight (light) fr
 - The app list: [`src/lib/apps.json`](src/lib/apps.json). Each entry has `name`, `icon` (an emoji, an https image URL
   or a path under `static/`), `url` (https only) and `summary`. The list is checked by `parseApps` in
   [`src/lib/apps.ts`](src/lib/apps.ts) at build time, so a bad entry fails the tests and the build.
+- App icons: each app's own icon (its touch icon or web-app manifest icon, or its repo's, resized to a 96x96 PNG) is in
+  [`static/icons/apps/`](static/icons/apps) and set as `"icon": "/icons/apps/<name>.png"`. They are copies, not links, because most
+  apps are behind sign-in. An app with no icon of its own (Christmas List, Dev, Web CLI) keeps its emoji. A test fails if an icon
+  path points at a missing file or a file is unused. To add one, resize it (96x96 PNG, under 20 KB) and add the entry.
 - The page: [`src/routes/+page.svelte`](src/routes/+page.svelte), rendered per request (the signed-in email is in the footer), with
   search, a Dashboard link and a theme toggle that is remembered in `localStorage` and applied before first paint.
 - The dashboard: [`src/routes/dashboard`](src/routes/dashboard), at `/dashboard`. Shows who is signed in, live app health

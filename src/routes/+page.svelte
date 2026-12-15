@@ -48,7 +48,7 @@
         <li>
           <a class="card" href={app.url} target="_blank" rel="noopener noreferrer" onclick={() => opened(app.name)}>
             <span class="icon" aria-hidden="true">
-              {#if isImageIcon(app.icon)}<img src={app.icon} alt="" width="28" height="28" />{:else}{app.icon}{/if}
+              {#if isImageIcon(app.icon)}<img src={app.icon} alt="" width="44" height="44" />{:else}{app.icon}{/if}
             </span>
             <span class="text">
               <h2>{app.name}</h2>
@@ -106,7 +106,8 @@
     flex: none; display: grid; place-items: center; width: 44px; height: 44px; font-size: 1.5rem; line-height: 1;
     background: var(--panel-2); border-radius: var(--r-sm);
   }
-  .icon img { display: block; }
+  .icon { overflow: hidden; }
+  .icon img { display: block; width: 44px; height: 44px; object-fit: contain; }
   .text { display: flex; flex-direction: column; min-width: 0; }
   h2 { margin: 0 0 2px; font: 600 1rem var(--display); }
   p {
