@@ -5,10 +5,15 @@ import { filterApps, isImageIcon, logoFor, parseApps, readTheme } from '../../sr
 const app = (over: Record<string, unknown> = {}) => ({ name: 'Lists', icon: '📝', url: 'https://list.regno.ai', summary: 'A list.', ...over });
 
 describe('apps.json', () => {
-  it('lists every Regno app with a page people open (services such as mcp, simagent and tenders are not apps)', () => {
+  it('lists every Regno app with a page people open, on this server and the Courtly VPS (services such as mcp, simagent and tenders are not apps)', () => {
     const hosts = parseApps(raw).map((a) => new URL(a.url).host).sort();
-    expect(hosts).toEqual(['code.regno.ai', 'dev.regno.ai', 'familychat.regno.ai', 'iq.regno.ai', 'john.regno.ai',
-      'lex.regno.ai', 'list.regno.ai', 'mothership.regno.ai']);
+    expect(hosts).toEqual([
+      // This server (k3s)
+      'code.regno.ai', 'dev.regno.ai', 'familychat.regno.ai', 'iq.regno.ai', 'john.regno.ai', 'lex.regno.ai', 'list.regno.ai',
+      'mothership.regno.ai',
+      // The Courtly VPS (Docker Compose behind Courtly's Caddy)
+      'ash.regno.ai', 'john.okyema.work', 'kova.regno.ai', 'lifeline.regno.ai', 'ofie.regno.ai', 'play.courtly.win', 'uni.sika.digital'
+    ].sort());
   });
 
   it('is valid: every app has a name, icon, https link and summary, with no duplicates', () => {
