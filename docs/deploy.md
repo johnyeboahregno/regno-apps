@@ -1,7 +1,8 @@
 # Deploy and operate apps.regno.ai
 
 Hosted like familychat.regno.ai: this server's k3s, behind Cloudflare, Caddy and Traefik. Namespace `regno-apps`. Sign-in is the
-Mothership's (Regno SSO): see [ADR 0002](adr/0002-gate-at-traefik.md). **Nothing here has been deployed.**
+Mothership's (Regno SSO): see [ADR 0002](adr/0002-gate-at-traefik.md). **First deployed on 2026-12-15** (`deploy.sh` as root; the
+`regno-job@apps-update.path` job is enabled).
 
 ## How it runs
 - `deploy/k8s/app.yaml`: a Deployment on the stock `node:22-alpine` image. An init container unpacks the build archive from the
@@ -36,20 +37,27 @@ and paths, applies `/opt/regno-apps/app.yaml`, loads the holding page and the bu
 
 ## Check it
 
-    curl -sI https://apps.regno.ai/                  # 302 to https://mothership.regno.ai/api/auth/gate/grant?... (not signed in)
-    curl -s -o /dev/null -w '%{http_code}' https://apps.regno.ai/_regno/gate/exchange   # 404 (no grant), never 503
+    curl -sI https://apps.regno.ai/                  # 401: requests that are not a page navigation (assets, API) are refused
+    curl -s -o /dev/null -D - -H 'Accept: text/html' -H 'Sec-Fetch-Mode: navigate' https://apps.regno.ai/
+                                                     # 302 to https://mothership.regno.ai/api/auth/gate/grant?... + regno_gate_state cookie
+    curl -s -o /dev/null -D - https://apps.regno.ai/_regno/gate/exchange
+                                                     # 302 to https://mothership.regno.ai/login?error=app-expired (no grant), never 503
     # In a browser: open https://apps.regno.ai/, sign in, see the cards and your email; open it in a private window: sign in again.
     # An account that is not on the list sees "This account does not have access to that app" on the login screen.
 
-## What is not verified yet
-The manifest has never been applied, and no cluster was reachable from the session that wrote it. Tested: the manifest's safety
-properties (`tests/unit/manifest.test.ts`), the exchange forwarding (`tests/unit/gate.test.ts`), the page and headers
-(`tests/e2e`). Assumed from Traefik's documentation and to be checked at the first deploy:
-- `forwardAuth` returns the Mothership's redirect and its `Set-Cookie` (the state cookie) to the browser.
-- A `forwardAuth` 401 for the app's own requests (assets, API) reaches the browser as 401.
-- The exact-path ingress wins over `/`, so `/_regno/gate/exchange` is not sent through the check.
-- `traefik.io/v1alpha1` middlewares are available (familychat uses them).
-If the sign-in loops or the cookie does not stick, check those four first.
+## What was verified at the first deploy (2026-12-15)
+- The rollout succeeded; the holding page and the app pods are Running, and the app logs `Listening on http://0.0.0.0:3140`.
+- `forwardAuth` returns the Mothership's redirect and its `Set-Cookie` (`regno_gate_state`) to the browser.
+- A `forwardAuth` 401 for requests that are not a page navigation reaches the client as 401.
+- The exact-path ingress wins over `/`: `/_regno/gate/exchange` is not gated and passes the missing grant to the Mothership.
+- `traefik.io/v1alpha1` middlewares are available; Caddy and Cloudflare already route `apps.regno.ai`.
+
+Not yet verified: a full sign-in in a browser. That needs your account on the allow-list (step 2 above). If the sign-in loops or
+the cookie does not stick, start there.
+
+**The build ConfigMap is loaded with a server-side apply.** A client-side `kubectl apply` stores the whole object in the
+`last-applied-configuration` annotation, and the base64 archive is far over that annotation's 256 KiB limit (the first attempt failed
+with `metadata.annotations: Too long`). `tests/unit/job.test.ts` keeps it that way.
 
 ## Remove
 

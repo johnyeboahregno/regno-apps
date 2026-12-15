@@ -23,7 +23,10 @@ $K apply -f /opt/regno-apps/app.yaml
 echo "== Loading the holding page"
 $K -n $NS create configmap regno-apps-holding-page --from-file=holding.html="$TMP/holding.html" --dry-run=client -o yaml | $K apply -f -
 echo "== Loading the build"
-$K -n $NS create configmap regno-apps-build --from-file=build.tgz="$TMP/build.tgz" --dry-run=client -o yaml | $K apply -f -
+# Server-side apply: a client-side apply copies the whole object into the last-applied-configuration annotation, and the
+# base64 archive is far over the 256 KiB annotation limit ("metadata.annotations: Too long").
+$K -n $NS create configmap regno-apps-build --from-file=build.tgz="$TMP/build.tgz" --dry-run=client -o yaml \
+  | $K apply --server-side --force-conflicts --field-manager=regno-job-apps-update -f -
 echo "== Restarting"
 $K -n $NS rollout restart deployment/regno-apps
 $K -n $NS rollout status deployment/regno-apps --timeout=180s
