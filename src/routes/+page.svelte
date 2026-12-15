@@ -23,6 +23,7 @@
 <header>
   <img class="logo" src={logoFor(theme)} alt="Regno" width="123" height="24" />
   <h1>Apps</h1>
+  {#if data.user}<span class="user" title="Signed in with the Regno sign-in">{data.user}</span>{/if}
   <input type="search" placeholder="Search apps…" aria-label="Search apps" bind:value={query} />
   <button type="button" onclick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>◐</button>
 </header>
@@ -54,6 +55,7 @@
     background: var(--nav-bg); border-bottom: 1px solid var(--line); backdrop-filter: blur(8px);
   }
   .logo { height: 24px; width: auto; }
+  .user { color: var(--ink-dim); font: 0.8rem var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 30vw; }
   h1 { margin: 0; flex: 1; font: 600 1.1rem var(--display); color: var(--ink-dim); }
   input, button {
     background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-sm);

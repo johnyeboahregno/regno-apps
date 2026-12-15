@@ -6,3 +6,4 @@ AGENTS.md
 .claude/rules/regno.md
 test-results/
 playwright-report/
+dist/

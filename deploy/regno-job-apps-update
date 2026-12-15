@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Regno root job: load the apps.regno.ai build archive from the agent's clone into k3s and restart the app.
+# Installed by deploy/deploy.sh as /usr/local/sbin/regno-job-apps-update. Takes no input except the one file
+# below, read AS the agent so a symlink to a root-only file can't be smuggled in. Build it with: npm run package
+set -euo pipefail
+SRC=/home/regno-agent/work/regno-apps/dist/apps-build.tgz
+K="k3s kubectl"; NS=regno-apps
+LIMIT=$((750 * 1024))   # a ConfigMap holds at most 1 MiB, and binary data is stored base64-encoded
+TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+
+runuser -u regno-agent -- head -c $((LIMIT + 1)) "$SRC" > "$TMP/build.tgz"
+[ -s "$TMP/build.tgz" ] || { echo "No build archive. Run: npm run package" >&2; exit 1; }
+[ "$(stat -c %s "$TMP/build.tgz")" -le $LIMIT ] || { echo "Build archive is too large for a ConfigMap" >&2; exit 1; }
+tar -tzf "$TMP/build.tgz" >/dev/null || { echo "Build archive is not a valid .tar.gz" >&2; exit 1; }
+# Only plain relative paths inside the archive.
+if tar -tzf "$TMP/build.tgz" | grep -qE '(^/|(^|/)\.\.(/|$))'; then echo "Unsafe path in archive" >&2; exit 1; fi
+# The holding page comes out of the same archive, so the two can't get out of step.
+tar -xzOf "$TMP/build.tgz" ./build/prerendered/holding.html > "$TMP/holding.html" || { echo "No holding page in the archive" >&2; exit 1; }
+[ -s "$TMP/holding.html" ] || { echo "The holding page in the archive is empty" >&2; exit 1; }
+
+echo "== Applying the Kubernetes setup"
+$K apply -f /opt/regno-apps/app.yaml
+echo "== Loading the holding page"
+$K -n $NS create configmap regno-apps-holding-page --from-file=holding.html="$TMP/holding.html" --dry-run=client -o yaml | $K apply -f -
+echo "== Loading the build"
+$K -n $NS create configmap regno-apps-build --from-file=build.tgz="$TMP/build.tgz" --dry-run=client -o yaml | $K apply -f -
+echo "== Restarting"
+$K -n $NS rollout restart deployment/regno-apps
+$K -n $NS rollout status deployment/regno-apps --timeout=180s
+echo "== Pod"
+$K -n $NS get pods -o wide
+echo "== Recent log"
+$K -n $NS logs deployment/regno-apps --tail=20
