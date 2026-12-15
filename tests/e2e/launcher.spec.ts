@@ -37,16 +37,16 @@ test('search narrows the list and says when nothing matches', async ({ page }) =
   await expect(page.locator('a.card')).toHaveCount(raw.length);
 });
 
-test('the theme toggle switches to light, swaps the logo and is remembered', async ({ page }) => {
+test('the theme toggle switches to light and is remembered, and the header shows the Regno mark on both themes', async ({ page }) => {
   const html = page.locator('html');
   await expect(html).toHaveAttribute('data-theme', 'dark');
-  await expect(page.locator('img.logo')).toHaveAttribute('src', '/logov2.png');
+  await expect(page.locator('img.logo')).toHaveAttribute('src', '/logo-mark.png');
   await page.getByRole('button', { name: 'Switch to light theme' }).click();
   await expect(html).toHaveAttribute('data-theme', 'light');
-  await expect(page.locator('img.logo')).toHaveAttribute('src', '/logov2_BLK.png');
+  await expect(page.locator('img.logo')).toHaveAttribute('src', '/logo-mark.png');
   await page.reload();
   await expect(html).toHaveAttribute('data-theme', 'light');
-  await expect(page.locator('img.logo')).toHaveAttribute('src', '/logov2_BLK.png');
+  await expect(page.locator('img.logo')).toHaveAttribute('src', '/logo-mark.png');
 });
 
 test('the layout is tidy: header in at most two rows, icon beside the text, nothing wider than the screen', async ({ page }) => {

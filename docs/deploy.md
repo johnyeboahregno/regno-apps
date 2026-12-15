@@ -46,6 +46,8 @@ and paths, applies `/opt/regno-apps/app.yaml`, loads the holding page and the bu
     curl -s -o /dev/null -D - https://apps.regno.ai/_regno/gate/exchange
                                                      # 302 to https://mothership.regno.ai/login?error=app-expired (no grant), never 503
     # In a browser: open https://apps.regno.ai/, sign in, see the cards and your email; open it in a private window: sign in again.
+    # Sign out (needs regno-ai #378 deployed): click it; you land on the Regno login screen. Reopen https://apps.regno.ai/ - it must ask
+    # you to sign in again, not let you straight back in. (Other gated apps keep their own cookie until it expires.)
     # An account that is not on the list sees "This account does not have access to that app" on the login screen.
 
 ## What was verified at the first deploy (2026-12-15)

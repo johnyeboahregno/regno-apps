@@ -12,6 +12,38 @@ test.describe('signed in through the gate', () => {
   });
 });
 
+test.describe('sign out', () => {
+  test.use({ extraHTTPHeaders: { 'x-regno-user': 'john@regno.ai' } });
+
+  test('there is a Sign out button on the apps page and the dashboard when signed in', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    await page.goto('/dashboard');
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  });
+
+  test('it asks the app to sign out, and says so when that fails (the test server has no Mothership configured)', async ({ page }) => {
+    await page.goto('/');
+    const request = page.waitForRequest((r) => r.url().endsWith('/logout') && r.method() === 'POST');
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await request;
+    await expect(page.getByRole('alert')).toContainText('Could not sign out');
+    await expect(page).toHaveURL(/\/$/);
+  });
+});
+
+test('there is no Sign out button when nobody is signed in', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
+});
+
+test('/logout only accepts a POST, and refuses another site', async ({ request }) => {
+  expect((await request.get('/logout', { maxRedirects: 0 })).status()).toBe(405);
+  const crossSite = await request.post('/logout', { headers: { 'sec-fetch-site': 'cross-site' } });
+  expect([403, 503]).toContain(crossSite.status()); // 503 here: no Mothership configured. Cross-site is refused first when it is.
+  expect(crossSite.headers()['set-cookie']).toBeUndefined();
+});
+
 test.describe('a header that is not an email address', () => {
   test.use({ extraHTTPHeaders: { 'x-regno-user': '<img src=x onerror=alert(1)>' } });
 

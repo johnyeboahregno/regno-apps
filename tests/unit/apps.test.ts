@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import raw from '../../src/lib/apps.json';
-import { filterApps, isImageIcon, logoFor, parseApps, readTheme } from '../../src/lib/apps.ts';
+import { filterApps, isImageIcon, LOGO, parseApps, readTheme } from '../../src/lib/apps.ts';
 
 const app = (over: Record<string, unknown> = {}) => ({ name: 'Lists', icon: '📝', url: 'https://list.regno.ai', summary: 'A list.', ...over });
 
@@ -91,8 +91,8 @@ describe('theme', () => {
     expect(readTheme('purple')).toBe('dark');
     expect(readTheme('light')).toBe('light');
   });
-  it('uses the dark logo on the light theme', () => {
-    expect(logoFor('light')).toBe('/logov2_BLK.png');
-    expect(logoFor('dark')).toBe('/logov2.png');
+  it('shows the Regno mark only, one file for both themes: a real PNG in static/', () => {
+    expect(LOGO).toBe('/logo-mark.png');
+    expect([...readFileSync(`static${LOGO}`).subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
   });
 });
