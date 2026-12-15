@@ -1,5 +1,10 @@
 [
+  { "name": "Architect", "icon": "🧭", "url": "https://john.regno.ai", "summary": "Your Architect: devices, customers, knowledge and agents." },
   { "name": "Christmas List", "icon": "🎄", "url": "https://list.regno.ai", "summary": "Shared Christmas list with links, prices and photos." },
-  { "name": "Family Chat", "icon": "💬", "url": "https://familychat.regno.ai", "summary": "Personal chat app: imported ChatGPT, Claude and Gemini history, and chat with Claude." },
+  { "name": "Dev", "icon": "🛠️", "url": "https://dev.regno.ai", "summary": "Chat-style coding with OpenCode and a live preview panel." },
+  { "name": "Family Chat", "icon": "💬", "url": "https://familychat.regno.ai", "summary": "Your ChatGPT, Claude and Gemini history in one place, and chat with Claude." },
+  { "name": "Mothership", "icon": "🛸", "url": "https://mothership.regno.ai", "summary": "Admin: accounts, app access, Architects and the audit log." },
+  { "name": "Project Lex", "icon": "⚖️", "url": "https://lex.regno.ai", "summary": "Demo of AI-native legal practice management (fictional data)." },
+  { "name": "RegnoIQ", "icon": "📊", "url": "https://iq.regno.ai", "summary": "Rate how well your company uses AI: strengths, gaps and a path forward." },
   { "name": "Web CLI", "icon": "⌨️", "url": "https://code.regno.ai", "summary": "Regnocode in the browser, with the Architect's agents." }
 ]

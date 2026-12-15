@@ -5,6 +5,12 @@ import { filterApps, isImageIcon, logoFor, parseApps, readTheme } from '../../sr
 const app = (over: Record<string, unknown> = {}) => ({ name: 'Lists', icon: '📝', url: 'https://list.regno.ai', summary: 'A list.', ...over });
 
 describe('apps.json', () => {
+  it('lists every Regno app with a page people open (services such as mcp, simagent and tenders are not apps)', () => {
+    const hosts = parseApps(raw).map((a) => new URL(a.url).host).sort();
+    expect(hosts).toEqual(['code.regno.ai', 'dev.regno.ai', 'familychat.regno.ai', 'iq.regno.ai', 'john.regno.ai',
+      'lex.regno.ai', 'list.regno.ai', 'mothership.regno.ai']);
+  });
+
   it('is valid: every app has a name, icon, https link and summary, with no duplicates', () => {
     const apps = parseApps(raw);
     expect(apps.length).toBeGreaterThan(0);
