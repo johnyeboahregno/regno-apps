@@ -10,6 +10,9 @@ Mothership's (Regno SSO): see [ADR 0002](adr/0002-gate-at-traefik.md). **First d
   Stateless: no volume, no Secret. A rolling update keeps the old pod until the new one is ready.
 - A separate holding page ("Back in a moment") is shown by Traefik while the app restarts. It is built from
   `src/routes/holding` and loaded from the same archive into the ConfigMap `regno-apps-holding-page`.
+- Installable app ([ADR 0003](adr/0003-installable-app.md)): the ingress `regno-apps-install` serves `/manifest.webmanifest`
+  and the four icons under `/icons/` (exact paths) without the gate. A change to it needs `deploy.sh` (root), like any change
+  to `app.yaml`.
 - Traefik middlewares: `security-headers`, `holding-page`, `gate-headers` and `gate` (the Mothership check). The exchange path
   `/_regno/gate/exchange` has its own ingress without `gate`.
 - No image registry (the agent has no Docker access), as for familychat.
@@ -58,6 +61,11 @@ the cookie does not stick, start there.
 **The build ConfigMap is loaded with a server-side apply.** A client-side `kubectl apply` stores the whole object in the
 `last-applied-configuration` annotation, and the base64 archive is far over that annotation's 256 KiB limit (the first attempt failed
 with `metadata.annotations: Too long`). `tests/unit/job.test.ts` keeps it that way.
+
+## Install on a phone
+- Android (Chrome): open https://apps.regno.ai/, sign in, then menu ⋮ → **Add to home screen** → **Install**.
+- iPhone (Safari): open it, sign in, then Share → **Add to Home Screen**. The home-screen app asks you to sign in once.
+- Check the public files: `curl -s -o /dev/null -w '%{http_code}' https://apps.regno.ai/manifest.webmanifest` is 200 (not 302).
 
 ## Remove
 

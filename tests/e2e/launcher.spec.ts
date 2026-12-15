@@ -68,3 +68,25 @@ test('the layout is tidy: header in at most two rows, icon beside the text, noth
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test('is installable: the manifest and icons load and the security policy allows the manifest', async ({ page, request }) => {
+  const href = await page.locator('link[rel=manifest]').getAttribute('href');
+  const res = await request.get(href!);
+  expect(res.status()).toBe(200);
+  const manifest = await res.json();
+  expect(manifest.display).toBe('standalone');
+  for (const icon of [...manifest.icons.map((i: any) => i.src), '/icons/apple-touch-icon.png']) {
+    const r = await request.get(icon);
+    expect(r.status(), icon).toBe(200);
+    expect(r.headers()['content-type'], icon).toBe('image/png');
+  }
+  const csp = (await request.get('/')).headers()['content-security-policy'];
+  expect(csp).toContain("manifest-src 'self'");
+});
+
+test('Chrome reports no installability errors', async ({ page }) => {
+  const cdp = await page.context().newCDPSession(page);
+  await expect.poll(async () => (await cdp.send('Page.getAppManifest')).url).toContain('/manifest.webmanifest');
+  expect((await cdp.send('Page.getAppManifest')).errors).toEqual([]);
+  expect((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors).toEqual([]);
+});

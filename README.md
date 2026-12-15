@@ -11,6 +11,8 @@ styled with the Regno UI themes Midnight (dark, default) and Daylight (light) fr
 - The dashboard: [`src/routes/dashboard`](src/routes/dashboard), at `/dashboard`. Shows who is signed in, live app health
   (probed server-side, pushed over Server-Sent Events from `/dashboard/events`), recently opened apps (this browser only) and
   this build's version. Details: [docs/plans/apps-launcher.md](docs/plans/apps-launcher.md), "Phase 3b".
+- Installable on phones: `static/manifest.webmanifest` and `static/icons` (redraw with `node scripts/make-icons.mjs`);
+  served outside the sign-in gate, see [ADR 0003](docs/adr/0003-installable-app.md).
 - Content-Security-Policy: set in `vite.config.ts`. The one inline script in `src/app.html` is allowed by its hash.
 
 ## Develop

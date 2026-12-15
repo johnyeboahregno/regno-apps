@@ -185,6 +185,28 @@ spec:
                 name: regno-apps
                 port: { name: http }
 ---
+# The installable-app files: NOT behind the check. Browsers fetch the manifest and icons without the sign-in cookie, and on
+# Android Google's servers fetch the icons to build the installed app. Only these public, static files are here: the manifest
+# (names and colours) and the icons. Exact paths, so nothing else under /icons is opened. (ADR 0003)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: regno-apps-install
+  namespace: regno-apps
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: regno-apps-security-headers@kubernetescrd,regno-apps-holding-page@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: apps.regno.ai
+      http:
+        paths:
+          - { path: /manifest.webmanifest, pathType: Exact, backend: { service: { name: regno-apps, port: { name: http } } } }
+          - { path: /icons/icon-192.png, pathType: Exact, backend: { service: { name: regno-apps, port: { name: http } } } }
+          - { path: /icons/icon-512.png, pathType: Exact, backend: { service: { name: regno-apps, port: { name: http } } } }
+          - { path: /icons/maskable-512.png, pathType: Exact, backend: { service: { name: regno-apps, port: { name: http } } } }
+          - { path: /icons/apple-touch-icon.png, pathType: Exact, backend: { service: { name: regno-apps, port: { name: http } } } }
+---
 # ---- Holding page: "Back in a moment" ------------------------------------------------------------------------------------
 # A tiny separate server that app updates never restart. Traefik's errors middleware sends 502/503/504 responses here (keeping
 # the status code), so visitors see this page instead of an error. The page is built from src/routes/holding (no JavaScript,
