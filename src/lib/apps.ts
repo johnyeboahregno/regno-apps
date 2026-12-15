@@ -53,4 +53,5 @@ export type Theme = 'dark' | 'light';
 export const THEME_KEY = 'regno-theme';
 /** The stored theme, or dark (the Regno default) when nothing valid is stored. */
 export const readTheme = (stored: string | null | undefined): Theme => (stored === 'light' ? 'light' : 'dark');
-export const logoFor = (theme: Theme): string => (theme === 'light' ? '/logov2_BLK.png' : '/logov2.png');
+/** The Regno mark (the approved purple mark, design/brand/assets/logoPurple.png): no lettering, and it reads on both themes. */
+export const LOGO = '/logo-mark.png';

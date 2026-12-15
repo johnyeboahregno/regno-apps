@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { logoFor, readTheme, THEME_KEY, type Theme } from '#lib/apps.ts';
+  import { LOGO, readTheme, THEME_KEY, type Theme } from '#lib/apps.ts';
+  import SignOut from '#lib/SignOut.svelte';
   import { ago, onlyKnown, parseRecent, RECENT_KEY, recordOpen, type Recent } from '#lib/recent.ts';
   import { summarize, type AppStatus } from '#lib/status.ts';
 
@@ -45,9 +46,10 @@
 <svelte:head><title>Dashboard · Regno Apps</title></svelte:head>
 
 <header>
-  <img class="logo" src={logoFor(theme)} alt="Regno" width="123" height="24" />
+  <img class="logo" src={LOGO} alt="Regno" width="32" height="32" />
   <h1>Dashboard</h1>
   <a class="nav" href="/">Apps</a>
+  {#if data.user}<SignOut />{/if}
   <button type="button" onclick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>◐</button>
 </header>
 
@@ -115,7 +117,7 @@
     position: sticky; top: 0; display: flex; gap: 12px; align-items: center; padding: 14px 24px;
     background: var(--nav-bg); border-bottom: 1px solid var(--line); backdrop-filter: blur(8px);
   }
-  .logo { height: 24px; width: auto; }
+  .logo { height: 32px; width: 32px; }
   h1 { margin: 0; flex: 1; font: 600 1.1rem var(--display); color: var(--ink-dim); }
   .nav { color: var(--ink); }
   button {

@@ -93,3 +93,34 @@ export async function relayExchange(cfg: GateConfig, url: URL, cookieHeader: str
   for (const cookie of upstream.headers.getSetCookie()) headers.append('set-cookie', cookie);
   return new Response(null, { status: upstream.status, headers });
 }
+
+// ---- Sign out -------------------------------------------------------------------------------------------------------------
+// Two halves, because each side can clear only its own cookie: this app clears its host-only `regno_gate` cookie, then sends the
+// browser to the Mothership, which ends its own session (regno-ai: GET /api/auth/gate/logout) and returns here. Doing only the
+// first half would sign the person straight back in at the next visit; only the second would leave this host's cookie working.
+
+/** Clears this host's gate cookie: the same name and path it was set with, host-only, already expired. */
+export const EXPIRED_GATE_COOKIE = 'regno_gate=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax';
+
+/** The Mothership's sign-out for this host. It ends the Mothership session and comes back to the front page. */
+export const logoutUrl = (cfg: GateConfig): string => `${cfg.mothership}/api/auth/gate/logout?host=${cfg.host}&to=%2F`;
+
+/**
+ * Did this request come from a page on this site? Browsers say so in Sec-Fetch-Site; older ones are checked by Origin, which must be
+ * this host exactly. A request with neither is not a browser, so there is nobody to trick.
+ */
+export function sameOrigin(headers: Headers, cfg: GateConfig): boolean {
+  const site = headers.get('sec-fetch-site');
+  if (site) return site === 'same-origin';
+  const origin = headers.get('origin');
+  return origin === null ? true : origin === `https://${cfg.host}`;
+}
+
+/** POST /logout: clears this host's cookie and says where to send the browser next. Another site cannot make it do either. */
+export function signOut(cfg: GateConfig | null, headers: Headers): Response {
+  if (!cfg) return refuse(503, 'Sign-out is not set up yet.');
+  if (!sameOrigin(headers, cfg)) return refuse(403, 'Forbidden');
+  const out = new Headers({ 'content-type': 'application/json', 'cache-control': 'no-store' });
+  out.append('set-cookie', EXPIRED_GATE_COOKIE);
+  return new Response(JSON.stringify({ next: logoutUrl(cfg) }), { status: 200, headers: out });
+}

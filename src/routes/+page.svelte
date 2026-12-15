@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { filterApps, isImageIcon, logoFor, readTheme, THEME_KEY, type Theme } from '#lib/apps.ts';
+  import { filterApps, isImageIcon, LOGO, readTheme, THEME_KEY, type Theme } from '#lib/apps.ts';
+  import SignOut from '#lib/SignOut.svelte';
   import { parseRecent, RECENT_KEY, recordOpen } from '#lib/recent.ts';
 
   let { data } = $props();
@@ -31,11 +32,12 @@
 
 <header>
   <div class="bar">
-    <img class="logo" src={logoFor(theme)} alt="Regno" width="123" height="24" />
+    <img class="logo" src={LOGO} alt="Regno" width="32" height="32" />
     <h1>Apps</h1>
     <input type="search" placeholder="Search apps…" aria-label="Search apps" bind:value={query} />
     <nav>
       <a class="nav" href="/dashboard">Dashboard</a>
+      {#if data.user}<SignOut />{/if}
       <button type="button" class="theme" onclick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>◐</button>
     </nav>
   </div>
@@ -77,7 +79,7 @@
     display: grid; grid-template-columns: auto 1fr minmax(200px, 340px) auto; gap: 16px; align-items: center;
     max-width: var(--maxw); margin: 0 auto; padding: 12px 24px;
   }
-  .logo { display: block; height: 22px; width: auto; }
+  .logo { display: block; height: 32px; width: 32px; }
   h1 { margin: 0; font: 600 1.05rem var(--display); color: var(--ink-dim); }
   nav { display: flex; gap: 8px; align-items: center; }
   .nav, input, .theme {
