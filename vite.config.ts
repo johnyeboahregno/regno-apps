@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import adapter from '@sveltejs/adapter-node';
@@ -8,7 +9,19 @@ import { defineConfig } from 'vitest/config';
 const themeScript = readFileSync('src/app.html', 'utf8').match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? '';
 const themeHash = `sha256-${createHash('sha256').update(themeScript).digest('base64')}` as const;
 
+// Build facts for the dashboard. The commit comes from git when there is one (BUILD_COMMIT overrides it).
+function commit(): string {
+  if (process.env.BUILD_COMMIT) return process.env.BUILD_COMMIT;
+  try { return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; }
+}
+const version = (JSON.parse(readFileSync('package.json', 'utf8')) as { version?: string }).version ?? '';
+
 export default defineConfig({
+  define: {
+    __BUILD_VERSION__: JSON.stringify(version),
+    __BUILD_COMMIT__: JSON.stringify(commit()),
+    __BUILD_TIME__: JSON.stringify(new Date().toISOString())
+  },
   plugins: [
     sveltekit({
       compilerOptions: {
