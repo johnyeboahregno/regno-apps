@@ -33,10 +33,17 @@ describe('deploy/k8s/app.yaml', () => {
     expect(chain).toContain('regno-apps-gate@kubernetescrd');
   });
 
-  it('leaves exactly one path ungated, the sign-in exchange, and it goes to the app', () => {
+  it('leaves ungated only the sign-in exchange and the installable-app files, by exact path, all going to the app', () => {
     const ungated = of('Ingress').filter((i) => !middlewares(i).includes('regno-apps-gate@kubernetescrd'));
-    expect(ungated).toHaveLength(1);
-    expect(ungated[0].spec.rules[0].http.paths.map((p: any) => [p.path, p.pathType, p.backend.service.name])).toEqual([['/_regno/gate/exchange', 'Exact', 'regno-apps']]);
+    const paths = ungated.flatMap((i) => i.spec.rules[0].http.paths.map((p: any) => [p.path, p.pathType, p.backend.service.name]));
+    expect(paths.sort()).toEqual([
+      ['/_regno/gate/exchange', 'Exact', 'regno-apps'],
+      ['/icons/apple-touch-icon.png', 'Exact', 'regno-apps'],
+      ['/icons/icon-192.png', 'Exact', 'regno-apps'],
+      ['/icons/icon-512.png', 'Exact', 'regno-apps'],
+      ['/icons/maskable-512.png', 'Exact', 'regno-apps'],
+      ['/manifest.webmanifest', 'Exact', 'regno-apps']
+    ]);
   });
 
   it('asks the Mothership\'s gate over https and passes on only the signed-in email', () => {

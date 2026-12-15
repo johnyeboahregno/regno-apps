@@ -40,6 +40,7 @@ export default defineConfig({
           'img-src': ['self', 'https:'],
           'connect-src': ['self'],
           'font-src': ['self'],
+          'manifest-src': ['self'],
           'form-action': ['self'],
           'base-uri': ['none'],
           'object-src': ['none']
