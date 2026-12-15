@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { signIn } from './env.ts';
 import raw from '../../src/lib/apps.json' with { type: 'json' };
 
 let errors: string[] = [];
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, context }) => {
+  await signIn(context);
   errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
@@ -23,12 +25,10 @@ test('shows a row per app and goes live over the event stream', async ({ page })
   for (const row of await page.getByTestId('row').all()) await expect(row).not.toHaveAttribute('data-health', 'unknown');
 });
 
-test('shows the build and who is signed in', async ({ page, request }) => {
+test('shows the build and who is signed in', async ({ page }) => {
   await page.goto('/dashboard');
   await expect(page.getByTestId('build')).toContainText(/^v\d+\.\d+\.\d+ · /);
-  await expect(page.getByText('Signed-in account not shown.')).toBeVisible();
-  const r = await request.get('/dashboard', { headers: { 'x-regno-user': 'me@example.com' } });
-  expect(await r.text()).toContain('me@example.com');
+  await expect(page.getByTestId('user')).toHaveText('john@regno.ai');
 });
 
 test('the event stream is text/event-stream with a status event', async ({ page }) => {

@@ -1,7 +1,5 @@
 import raw from '#lib/apps.json';
 import { parseApps } from '#lib/apps.ts';
-import { cleanUser } from '#lib/gate.ts';
 
-// Traefik adds X-Regno-User after the Mothership has let the person in (and clears anything a visitor sent). It is only
-// shown here: nothing in this app decides anything from it.
-export const load = ({ request }) => ({ apps: parseApps(raw), user: cleanUser(request.headers.get('x-regno-user')) });
+// The signed-in person, from this app's session after a Regno sign-in (hooks.server.ts).
+export const load = ({ locals }) => ({ apps: parseApps(raw), user: locals.user });

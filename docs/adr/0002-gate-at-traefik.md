@@ -1,6 +1,6 @@
 # ADR 0002: apps.regno.ai is gated at Traefik, and the app forwards the sign-in exchange
 
-- Status: Accepted by the owner's approval of the k3s and SSO work (2026-12-15); not yet deployed
+- Status: Superseded by [ADR 0004](0004-sign-in-with-regno.md) (2026-12-15). Was deployed 2026-12-15.
 - Ticket: #2. Builds on [ADR 0001](0001-mothership-sso.md) and regno-ai's
   [web gate for Regno apps](https://github.com/johnyeboahregno/regno-ai/blob/master/docs/architecture/web-gate-apps.md).
 

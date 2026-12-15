@@ -2,10 +2,10 @@
 # SvelteKit app (adapter-node) on the stock Node image. The build comes from the ConfigMap "regno-apps-build" (one archive,
 # dist/apps-build.tgz), loaded by the no-root update job "apps-update"; an init container unpacks it. See docs/deploy.md.
 #
-# Sign-in (ADR 0002): there are no passwords here. Traefik asks the Mothership's web gate about every request (the middleware
-# "gate", a forwardAuth); only accounts on the Mothership's allow-list for the app "apps" get through, and the app is told who
-# in X-Regno-User. The one path that cannot be gated is /_regno/gate/exchange (the Mothership sends the browser there to finish
-# signing in); it goes to the app, which forwards it to the Mothership. Nothing is stored, so there is no volume or secret.
+# Sign-in (ADR 0004): Sign in with Regno at auth.regno.ai (regno-oidc), done by the app itself, like familychat. `apps` is an
+# invite-only app there. The app keeps its own session cookie. Its settings come from two Secrets, created at deploy time and never
+# stored here: regno-apps-oidc (issuer, client-id, client-secret from `regno-oidc-admin add-app apps`) and regno-apps-session
+# (session-secret). Without them every page answers 503. Nothing else is stored, so there is no volume.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -58,10 +58,15 @@ spec:
             - { name: PORT, value: "3140" }
             - { name: ORIGIN, value: "https://apps.regno.ai" }
             - { name: NODE_ENV, value: "production" }
-            # How the app forwards the sign-in exchange to the Mothership (src/lib/gate.ts). Without them it answers 503.
-            - { name: MOTHERSHIP_URL, value: "https://mothership.regno.ai" }
-            - { name: APP_HOST, value: "apps.regno.ai" }
-            - { name: APP_SLUG, value: "apps" }
+            # Sign in with Regno (src/lib/server/config.ts). Optional here so the pod starts without them; the app then answers 503.
+            - name: OIDC_ISSUER
+              valueFrom: { secretKeyRef: { name: regno-apps-oidc, key: issuer, optional: true } }
+            - name: OIDC_CLIENT_ID
+              valueFrom: { secretKeyRef: { name: regno-apps-oidc, key: client-id, optional: true } }
+            - name: OIDC_CLIENT_SECRET
+              valueFrom: { secretKeyRef: { name: regno-apps-oidc, key: client-secret, optional: true } }
+            - name: SESSION_SECRET
+              valueFrom: { secretKeyRef: { name: regno-apps-session, key: session-secret, optional: true } }
           ports:
             - { name: http, containerPort: 3140 }
           readinessProbe:
@@ -113,43 +118,14 @@ spec:
       Permissions-Policy: "camera=(), microphone=(), geolocation=()"
       Strict-Transport-Security: "max-age=31536000"
 ---
-# ---- The Mothership check, in front of everything except the sign-in exchange --------------------------------------------
-# 1. gate-headers names this app and host to the gate (the gate refuses a request that names neither or both an app and an
-#    Architect), overwriting anything a visitor sent, and clears any X-Regno-User a visitor sent.
-# 2. gate asks the Mothership (GET /api/auth/gate). 200 lets the request through and adds X-Regno-User; a page visit without
-#    a session gets the Mothership's redirect to the Regno login screen; the app's own requests get 401.
-apiVersion: traefik.io/v1alpha1
-kind: Middleware
-metadata:
-  name: gate-headers
-  namespace: regno-apps
-spec:
-  headers:
-    customRequestHeaders:
-      X-Regno-App: "apps"
-      X-Regno-Web-Host: "apps.regno.ai"
-      X-Regno-User: ""
----
-apiVersion: traefik.io/v1alpha1
-kind: Middleware
-metadata:
-  name: gate
-  namespace: regno-apps
-spec:
-  forwardAuth:
-    address: https://mothership.regno.ai/api/auth/gate
-    # Only what the gate reads is sent to the Mothership. Traefik adds X-Forwarded-Method and X-Forwarded-Uri itself.
-    authRequestHeaders: ["Accept", "Cookie", "Sec-Fetch-Mode", "X-Regno-App", "X-Regno-Web-Host"]
-    authResponseHeaders: ["X-Regno-User"]
----
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: regno-apps
   namespace: regno-apps
   annotations:
-    # Order matters: security headers on everything, the holding page for 502-504, then the names, then the check.
-    traefik.ingress.kubernetes.io/router.middlewares: regno-apps-security-headers@kubernetescrd,regno-apps-holding-page@kubernetescrd,regno-apps-gate-headers@kubernetescrd,regno-apps-gate@kubernetescrd
+    # Security headers on everything, then the holding page for 502-504. Sign-in is done by the app itself (ADR 0004).
+    traefik.ingress.kubernetes.io/router.middlewares: regno-apps-security-headers@kubernetescrd,regno-apps-holding-page@kubernetescrd
 spec:
   ingressClassName: traefik
   rules:
@@ -162,50 +138,6 @@ spec:
               service:
                 name: regno-apps
                 port: { name: http }
----
-# The sign-in exchange: NOT behind the check (it is how a visitor gets past it). The longer, exact path wins over "/".
-# The app forwards it to the Mothership, which only accepts a one-use grant tied to this browser's state cookie.
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: regno-apps-exchange
-  namespace: regno-apps
-  annotations:
-    traefik.ingress.kubernetes.io/router.middlewares: regno-apps-security-headers@kubernetescrd,regno-apps-holding-page@kubernetescrd
-spec:
-  ingressClassName: traefik
-  rules:
-    - host: apps.regno.ai
-      http:
-        paths:
-          - path: /_regno/gate/exchange
-            pathType: Exact
-            backend:
-              service:
-                name: regno-apps
-                port: { name: http }
----
-# The installable-app files: NOT behind the check. Browsers fetch the manifest and icons without the sign-in cookie, and on
-# Android Google's servers fetch the icons to build the installed app. Only these public, static files are here: the manifest
-# (names and colours) and the icons. Exact paths, so nothing else under /icons is opened. (ADR 0003)
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: regno-apps-install
-  namespace: regno-apps
-  annotations:
-    traefik.ingress.kubernetes.io/router.middlewares: regno-apps-security-headers@kubernetescrd,regno-apps-holding-page@kubernetescrd
-spec:
-  ingressClassName: traefik
-  rules:
-    - host: apps.regno.ai
-      http:
-        paths:
-          - { path: /manifest.webmanifest, pathType: Exact, backend: { service: { name: regno-apps, port: { name: http } } } }
-          - { path: /icons/icon-192.png, pathType: Exact, backend: { service: { name: regno-apps, port: { name: http } } } }
-          - { path: /icons/icon-512.png, pathType: Exact, backend: { service: { name: regno-apps, port: { name: http } } } }
-          - { path: /icons/maskable-512.png, pathType: Exact, backend: { service: { name: regno-apps, port: { name: http } } } }
-          - { path: /icons/apple-touch-icon.png, pathType: Exact, backend: { service: { name: regno-apps, port: { name: http } } } }
 ---
 # ---- Holding page: "Back in a moment" ------------------------------------------------------------------------------------
 # A tiny separate server that app updates never restart. Traefik's errors middleware sends 502/503/504 responses here (keeping

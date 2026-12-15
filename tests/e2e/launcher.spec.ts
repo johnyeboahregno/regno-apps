@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test';
+import { signIn } from './env.ts';
 import raw from '../../src/lib/apps.json' with { type: 'json' };
 
 // Page errors and console errors, including Content-Security-Policy violations, fail the test.
 let errors: string[] = [];
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, context }) => {
+  await signIn(context);
   errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -80,7 +82,8 @@ test('is installable: the manifest and icons load and the security policy allows
     expect(r.status(), icon).toBe(200);
     expect(r.headers()['content-type'], icon).toBe('image/png');
   }
-  const csp = (await request.get('/')).headers()['content-security-policy'];
+  // The page's own request context: it carries the session (the plain request fixture would be sent to sign in).
+  const csp = (await page.request.get('/')).headers()['content-security-policy'];
   expect(csp).toContain("manifest-src 'self'");
 });
 

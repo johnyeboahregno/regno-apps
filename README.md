@@ -15,11 +15,10 @@ styled with the Regno UI themes Midnight (dark, default) and Daylight (light) fr
 - The dashboard: [`src/routes/dashboard`](src/routes/dashboard), at `/dashboard`. Shows who is signed in, live app health
   (probed server-side, pushed over Server-Sent Events from `/dashboard/events`), recently opened apps (this browser only) and
   this build's version. Details: [docs/plans/apps-launcher.md](docs/plans/apps-launcher.md), "Phase 3b".
-- Header: the Regno mark only (`static/logo-mark.png`, the approved purple mark). **Sign out** (shown when signed in) clears this host's
-  `regno_gate` cookie (`POST /logout`, same-origin only) and then goes to the Mothership's sign-out, which ends the Mothership session and
-  returns here (regno-ai `GET /api/auth/gate/logout`). Both halves are needed: each side can clear only its own cookie.
+- Header: the Regno mark only (`static/logo-mark.png`, the approved purple mark). **Sign out** (shown when signed in) clears the app's
+  session (`POST /logout`, same-origin only), then signs out of Regno at auth.regno.ai, which returns to `/signed-out`.
 - Installable on phones: `static/manifest.webmanifest` and `static/icons` (redraw with `node scripts/make-icons.mjs`);
-  served outside the sign-in gate, see [ADR 0003](docs/adr/0003-installable-app.md).
+  public static files (served before the sign-in check), see [ADR 0003](docs/adr/0003-installable-app.md).
 - Content-Security-Policy: set in `vite.config.ts`. The one inline script in `src/app.html` is allowed by its hash.
 
 ## Develop
@@ -36,8 +35,9 @@ If the browser's system libraries are missing and you can't install packages:
 
 ## Sign-in and deployment
 
-Sign-in is the Mothership's (Regno SSO), not the app's: Traefik asks the Mothership about every request, and only accounts on
-the Mothership's allow-list for the app `apps` get in. The app shows the signed-in email (`X-Regno-User`) and forwards the
-sign-in exchange (`src/lib/gate.ts`). Decisions: [ADR 0001](docs/adr/0001-mothership-sso.md) and
-[ADR 0002](docs/adr/0002-gate-at-traefik.md). Hosting on k3s, the Kubernetes setup and what is not verified yet:
-[docs/deploy.md](docs/deploy.md). The plan: [docs/plans/apps-launcher.md](docs/plans/apps-launcher.md).
+Sign in with Regno: the app is an invite-only OpenID Connect client (`apps`) of auth.regno.ai (regno-oidc), using familychat's
+client (`src/lib/server/oidc.ts`). After a checked sign-in it keeps its own 8-hour session cookie (`src/lib/server/auth.ts`); the
+check is in `src/hooks.server.ts`. Who may open it is decided at auth.regno.ai (`regno-oidc-admin add-member apps <email>`).
+Decision: [ADR 0004](docs/adr/0004-sign-in-with-regno.md) (it replaces the Mothership gate of ADR 0001 and 0002). Hosting on k3s,
+the Secrets and how to register the app: [docs/deploy.md](docs/deploy.md). The browser tests run the real sign-in against a fake
+issuer (`tests/e2e/fake-issuer.mjs`). The plan: [docs/plans/apps-launcher.md](docs/plans/apps-launcher.md).
