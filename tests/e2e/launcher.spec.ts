@@ -48,3 +48,23 @@ test('the theme toggle switches to light, swaps the logo and is remembered', asy
   await expect(html).toHaveAttribute('data-theme', 'light');
   await expect(page.locator('img.logo')).toHaveAttribute('src', '/logov2_BLK.png');
 });
+
+test('the layout is tidy: header in at most two rows, icon beside the text, nothing wider than the screen', async ({ page }) => {
+  const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
+  const logo = await box('img.logo');
+  const theme = await box('button.theme');
+  const dash = await box('a.nav');
+  const search = await box('input[type=search]');
+  // Logo, Dashboard and the theme button share the top row.
+  for (const b of [theme, dash]) expect(Math.abs(b.y + b.height / 2 - (logo.y + logo.height / 2))).toBeLessThan(8);
+  // Search is on that row (desktop) or the one directly below (phone): never a third row.
+  expect(search.y).toBeLessThan(logo.y + logo.height + 60);
+  // Each card puts its icon to the left of its name.
+  const icon = await box('a.card .icon');
+  const name = await box('a.card h2');
+  expect(icon.x + icon.width).toBeLessThanOrEqual(name.x);
+  expect(Math.abs(icon.y - name.y)).toBeLessThan(16);
+  // No sideways scrolling.
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
