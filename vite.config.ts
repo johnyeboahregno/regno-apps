@@ -15,6 +15,8 @@ export default defineConfig({
         runes: ({ filename }) => (filename.split(/[/\\]/).includes('node_modules') ? undefined : true)
       },
       adapter: adapter({ out: 'build', precompress: false }),
+      // The holding page is served alone, by a separate server, so its CSS is inlined.
+      inlineStyleThreshold: Infinity,
       // SvelteKit adds hashes for its own inline bootstrap script.
       csp: {
         mode: 'hash',

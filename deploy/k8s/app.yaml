@@ -1,0 +1,268 @@
+# apps.regno.ai on k3s, set up like familychat.regno.ai (Cloudflare -> Caddy -> Traefik -> app), with Regno SSO.
+# SvelteKit app (adapter-node) on the stock Node image. The build comes from the ConfigMap "regno-apps-build" (one archive,
+# dist/apps-build.tgz), loaded by the no-root update job "apps-update"; an init container unpacks it. See docs/deploy.md.
+#
+# Sign-in (ADR 0002): there are no passwords here. Traefik asks the Mothership's web gate about every request (the middleware
+# "gate", a forwardAuth); only accounts on the Mothership's allow-list for the app "apps" get through, and the app is told who
+# in X-Regno-User. The one path that cannot be gated is /_regno/gate/exchange (the Mothership sends the browser there to finish
+# signing in); it goes to the app, which forwards it to the Mothership. Nothing is stored, so there is no volume or secret.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: regno-apps
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: regno-apps
+  namespace: regno-apps
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }   # stateless: the new pod is ready before the old one stops
+  selector:
+    matchLabels: { app: regno-apps }
+  template:
+    metadata:
+      labels: { app: regno-apps }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        runAsNonRoot: true
+      initContainers:
+        - name: unpack
+          image: node:22-alpine
+          imagePullPolicy: IfNotPresent
+          command: ["tar", "-xzf", "/pkg/build.tgz", "-C", "/app"]
+          resources:
+            limits: { cpu: 200m, memory: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: pkg, mountPath: /pkg, readOnly: true }
+            - { name: app, mountPath: /app }
+      containers:
+        - name: app
+          image: node:22-alpine
+          imagePullPolicy: IfNotPresent
+          workingDir: /app
+          command: ["node", "build"]
+          env:
+            - { name: HOST, value: "0.0.0.0" }
+            - { name: PORT, value: "3140" }
+            - { name: ORIGIN, value: "https://apps.regno.ai" }
+            - { name: NODE_ENV, value: "production" }
+            # How the app forwards the sign-in exchange to the Mothership (src/lib/gate.ts). Without them it answers 503.
+            - { name: MOTHERSHIP_URL, value: "https://mothership.regno.ai" }
+            - { name: APP_HOST, value: "apps.regno.ai" }
+            - { name: APP_SLUG, value: "apps" }
+          ports:
+            - { name: http, containerPort: 3140 }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 30
+          resources:
+            requests: { cpu: 10m, memory: 48Mi }
+            limits: { cpu: 200m, memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: app, mountPath: /app, readOnly: true }
+      volumes:
+        - name: pkg
+          configMap: { name: regno-apps-build }
+        - name: app
+          emptyDir: { sizeLimit: 32Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: regno-apps
+  namespace: regno-apps
+spec:
+  selector: { app: regno-apps }
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+# ---- Security headers on every response, whichever process made it (the app, the holding page, or Traefik's own errors) --
+# The app sets the same headers in src/hooks.server.ts, but its prerendered pages (/holding) are served without hooks.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: security-headers
+  namespace: regno-apps
+spec:
+  headers:
+    customResponseHeaders:
+      X-Content-Type-Options: "nosniff"
+      Referrer-Policy: "same-origin"
+      X-Robots-Tag: "noindex"
+      X-Frame-Options: "DENY"
+      Cross-Origin-Opener-Policy: "same-origin"
+      Permissions-Policy: "camera=(), microphone=(), geolocation=()"
+      Strict-Transport-Security: "max-age=31536000"
+---
+# ---- The Mothership check, in front of everything except the sign-in exchange --------------------------------------------
+# 1. gate-headers names this app and host to the gate (the gate refuses a request that names neither or both an app and an
+#    Architect), overwriting anything a visitor sent, and clears any X-Regno-User a visitor sent.
+# 2. gate asks the Mothership (GET /api/auth/gate). 200 lets the request through and adds X-Regno-User; a page visit without
+#    a session gets the Mothership's redirect to the Regno login screen; the app's own requests get 401.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: gate-headers
+  namespace: regno-apps
+spec:
+  headers:
+    customRequestHeaders:
+      X-Regno-App: "apps"
+      X-Regno-Web-Host: "apps.regno.ai"
+      X-Regno-User: ""
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: gate
+  namespace: regno-apps
+spec:
+  forwardAuth:
+    address: https://mothership.regno.ai/api/auth/gate
+    # Only what the gate reads is sent to the Mothership. Traefik adds X-Forwarded-Method and X-Forwarded-Uri itself.
+    authRequestHeaders: ["Accept", "Cookie", "Sec-Fetch-Mode", "X-Regno-App", "X-Regno-Web-Host"]
+    authResponseHeaders: ["X-Regno-User"]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: regno-apps
+  namespace: regno-apps
+  annotations:
+    # Order matters: security headers on everything, the holding page for 502-504, then the names, then the check.
+    traefik.ingress.kubernetes.io/router.middlewares: regno-apps-security-headers@kubernetescrd,regno-apps-holding-page@kubernetescrd,regno-apps-gate-headers@kubernetescrd,regno-apps-gate@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: apps.regno.ai
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: regno-apps
+                port: { name: http }
+---
+# The sign-in exchange: NOT behind the check (it is how a visitor gets past it). The longer, exact path wins over "/".
+# The app forwards it to the Mothership, which only accepts a one-use grant tied to this browser's state cookie.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: regno-apps-exchange
+  namespace: regno-apps
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: regno-apps-security-headers@kubernetescrd,regno-apps-holding-page@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: apps.regno.ai
+      http:
+        paths:
+          - path: /_regno/gate/exchange
+            pathType: Exact
+            backend:
+              service:
+                name: regno-apps
+                port: { name: http }
+---
+# ---- Holding page: "Back in a moment" ------------------------------------------------------------------------------------
+# A tiny separate server that app updates never restart. Traefik's errors middleware sends 502/503/504 responses here (keeping
+# the status code), so visitors see this page instead of an error. The page is built from src/routes/holding (no JavaScript,
+# it reloads itself) and loaded into the ConfigMap "regno-apps-holding-page" by the update job; it is read on every request.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: holding-page
+  namespace: regno-apps
+spec:
+  errors:
+    status: ["502-504"]
+    query: /
+    service:
+      name: regno-apps-holding
+      port: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: regno-apps-holding
+  namespace: regno-apps
+spec:
+  selector: { app: regno-apps-holding }
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: regno-apps-holding
+  namespace: regno-apps
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: regno-apps-holding }
+  template:
+    metadata:
+      labels: { app: regno-apps-holding }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+      containers:
+        - name: holding
+          image: node:22-alpine
+          imagePullPolicy: IfNotPresent
+          command:
+            - node
+            - -e
+            - |
+              const fs = require('fs');
+              const headers = {
+                'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
+                'x-robots-tag': 'noindex', 'referrer-policy': 'no-referrer',
+              };
+              require('http').createServer((req, res) => {
+                let page;
+                try { page = fs.readFileSync('/page/holding.html'); } catch { res.writeHead(200, headers); return res.end('Back in a moment'); }
+                res.writeHead(200, headers);
+                res.end(page);
+              }).listen(8080);
+          ports:
+            - { name: http, containerPort: 8080 }
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 15
+          resources:
+            requests: { cpu: 5m, memory: 16Mi }
+            limits: { cpu: 50m, memory: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: page, mountPath: /page, readOnly: true }
+      volumes:
+        - name: page
+          configMap: { name: regno-apps-holding-page, optional: true }
