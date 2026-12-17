@@ -41,3 +41,18 @@ check is in `src/hooks.server.ts`. Who may open it is decided at auth.regno.ai (
 Decision: [ADR 0004](docs/adr/0004-sign-in-with-regno.md) (it replaces the Mothership gate of ADR 0001 and 0002). Hosting on k3s,
 the Secrets and how to register the app: [docs/deploy.md](docs/deploy.md). The browser tests run the real sign-in against a fake
 issuer (`tests/e2e/fake-issuer.mjs`). The plan: [docs/plans/apps-launcher.md](docs/plans/apps-launcher.md).
+
+## App Directory (`/directory`)
+
+A side-menu tree of every repository I have committed to, in the organisations listed in `DIRECTORY_ORGS`: org, then repository,
+then its kind (app, website or other). Signed-in members only. The kind is a guess from the repository name (`src/lib/directory.ts`, `kindOf`).
+
+- The data is a snapshot, `src/lib/directory.json`, written by `DIRECTORY_ORGS=<org,org,...> node scripts/build-directory.mjs`
+  (needs the GitHub CLI, signed in as the author). **It is never committed** (`.gitignore`): this repository is public and the
+  snapshot names private repositories of other organisations. Without a snapshot the page says so and the tests that need one
+  are skipped. It counts commits by johnyeboahregno on each repository's default branch; empty repositories count as zero.
+  Run it again to refresh the list.
+- It is read on the server only (`src/routes/directory/+page.server.ts`), so private repository names reach a browser only
+  inside a signed-in member's page.
+- To change a kind, edit its `kind` in `directory.json`. The page and tests accept only `app`, `website` or `other`.
+- Not yet: reading each repository to find the apps inside it, a live refresh, and a link to a repository's deployment.

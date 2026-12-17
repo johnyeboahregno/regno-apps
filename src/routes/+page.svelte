@@ -67,7 +67,7 @@
 </main>
 
 {#if data.user}
-  <footer>Signed in as <span class="user" title="Signed in with the Regno sign-in">{data.user}</span></footer>
+  <footer>Signed in as <span class="user" title="Signed in with the Regno sign-in">{data.user}</span> · <a class="dir" href="/directory">App Directory</a></footer>
 {/if}
 
 <style>
@@ -119,6 +119,7 @@
   .host { margin-top: 6px; color: var(--ink-faint); font: 0.75rem var(--mono); }
   .empty { color: var(--ink-dim); text-align: center; }
   footer { max-width: var(--maxw); margin: 0 auto; padding: 8px 24px 32px; color: var(--ink-faint); font-size: 0.8rem; }
+  .dir { color: var(--signal-2); }
   .user { color: var(--ink-dim); font-family: var(--mono); overflow-wrap: anywhere; }
   @media (max-width: 640px) {
     main { padding: 16px; }
