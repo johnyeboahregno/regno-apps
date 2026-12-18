@@ -25,6 +25,7 @@ styled with the Regno UI themes Midnight (dark, default) and Daylight (light) fr
 
     npm install
     npm run dev            # http://localhost:5173
+    npm run dev:preview    # behind preview.regno.ai: started by /preview or the eye in code.regno.ai (see below)
     npm test               # unit tests (vitest)
     npm run check          # types and Svelte diagnostics
     npm run build && npm run test:e2e   # browser tests on desktop and phone (Playwright)
@@ -32,6 +33,11 @@ styled with the Regno UI themes Midnight (dark, default) and Daylight (light) fr
 
 If the browser's system libraries are missing and you can't install packages:
 `eval "$(bash scripts/e2e-browser-libs.sh)"` before `npm run test:e2e`.
+
+**Preview (#26).** `/preview` or the eye in code.regno.ai runs `npm run dev:preview` and opens the app at preview.regno.ai,
+already signed in: that host is behind the code.regno.ai sign-in, and the dev-only `scripts/preview-sign-in.ts` turns the key
+Caddy adds after it into an app session (shown as `owner@preview.invalid`). It uses its own random session secret and placeholder
+sign-in settings; nothing of it is in `src/` or the production build.
 
 ## Sign-in and deployment
 
