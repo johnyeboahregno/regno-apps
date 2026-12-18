@@ -33,6 +33,19 @@ Hosted like familychat.regno.ai: this server's k3s, behind Cloudflare, Caddy and
    (`remove-member` to take someone off). Only members get in.
 4. **DNS and Caddy:** already in place (2026-12-15).
 
+## Deploy from GitHub Actions (#24)
+`.github/workflows/deploy.yml` checks every push and pull request on GitHub's runner. A push to master then deploys from this
+server's runner (service `actions.runner.johnyeboahregno-regno-apps.regno-apps-server`, labels `self-hosted, linux, apps`), as
+regno-agent, the same way regno-lists is deployed. Merging to master therefore deploys. The steps:
+1. `git fetch` and fast-forward the code in `~/work/regno-apps`.
+2. `npm ci`, then `node scripts/build-directory.mjs` with the `DIRECTORY_ORGS` secret (the App Directory snapshot is made here
+   and never committed; the deploy stops if the secret is missing, so the directory cannot ship empty), then `npm run package`.
+3. Touch `/var/lib/regno-jobs/trigger/apps-update`, wait for the root job's result, and check `https://apps.regno.ai/healthz`.
+
+The workflow does not change the Kubernetes setup (`deploy/k8s/app.yaml`): that still needs `deploy.sh` as root.
+To change the secret: `printf %s '<orgs>' | gh secret set DIRECTORY_ORGS -R johnyeboahregno/regno-apps`.
+To manage the runner: `sudo ./svc.sh status` in `~/actions-runner-apps`. Its registration is per repository.
+
 ## Ship (needs the owner's approval)
 
     npm ci && npm test && npm run test:e2e
