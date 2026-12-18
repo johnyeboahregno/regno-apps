@@ -7,3 +7,5 @@ AGENTS.md
 test-results/
 playwright-report/
 dist/
+# The App Directory snapshot names private repositories: never commit it (scripts/build-directory.mjs writes it).
+src/lib/directory.json
