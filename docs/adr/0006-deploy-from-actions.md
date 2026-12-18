@@ -1,7 +1,7 @@
 # ADR 0006: regno-apps deploys from GitHub Actions through a runner on this server
 
 - Status: Accepted (owner, 2026-12-18: "Add workflow to deploy regno-apps")
-- Ticket: #24. Follows the pattern of regno-lists and regno-chats; see [docs/deploy.md](../deploy.md).
+- Ticket: #24. Follows the pattern of the other Regno apps' deploys; see [docs/deploy.md](../deploy.md).
 
 ## Context
 Deploys were run by hand: build here, then touch a trigger file that a root job applies. The owner wants a merge to master to
