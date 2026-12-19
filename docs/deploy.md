@@ -38,8 +38,11 @@ Hosted like familychat.regno.ai: this server's k3s, behind Cloudflare, Caddy and
 server's runner (service `actions.runner.johnyeboahregno-regno-apps.regno-apps-server`, labels `self-hosted, linux, apps`), as
 regno-agent, the same way regno-lists is deployed. Merging to master therefore deploys. There is no `actions/checkout`, so the
 job's steps run in the clone itself (`defaults.run.working-directory: /home/regno-agent/work/regno-apps`); a `cd` in one step
-does not carry to the next. The clone must be on `master` with no uncommitted changes, or the fast-forward fails. The steps:
-1. `git fetch` and fast-forward the code in `~/work/regno-apps`.
+does not carry to the next. The steps:
+1. `git fetch`, check out `master` and fast-forward the code in `~/work/regno-apps`. The clone is also used for feature work,
+   and a feature branch cannot fast-forward to master once its PR is squash-merged (run 50489612269 failed that way), so the
+   step switches to `master` itself. If the clone has uncommitted changes it stops instead and names the branch: commit or
+   stash them and re-run. Untracked and git-ignored files (the `/anchor` snapshots) are left alone.
 2. `npm ci`, then `node scripts/build-directory.mjs` with the `DIRECTORY_ORGS` secret (the App Directory snapshot is made here
    and never committed; the deploy stops if the secret is missing, so the directory cannot ship empty), then `npm run package`.
 3. Touch `/var/lib/regno-jobs/trigger/apps-update`, wait for the root job's result, and check `https://apps.regno.ai/healthz`.

@@ -59,9 +59,17 @@ jobs:
     steps:
       # No actions/checkout here: the server runner's user session has a seccomp filter that blocks unpacking it.
       - name: Update the code on the server
+        # The clone may be left on a feature branch, which cannot fast-forward to master once its PR is squash-merged
+        # (run 50489612269). Put it on master first, but never over uncommitted work: stop and say so instead.
         run: |
           cd "$HOME/work/regno-apps"
+          if ! git diff --quiet || ! git diff --cached --quiet; then
+            echo "::error::~/work/regno-apps on $(git branch --show-current) has uncommitted changes; commit or stash them, then re-run." >&2
+            git status --short >&2
+            exit 1
+          fi
           git fetch --quiet origin master
+          git checkout --quiet master
           git merge --ff-only origin/master
           echo "now at $(git rev-parse --short HEAD)"
 
