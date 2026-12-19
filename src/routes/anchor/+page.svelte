@@ -2,29 +2,39 @@
   import { onMount, untrack } from 'svelte';
   import { LOGO, readTheme, THEME_KEY, type Theme } from '#lib/apps.ts';
   import SignOut from '#lib/SignOut.svelte';
-  import type { ItemState, Room } from '#lib/anchor/plan.ts';
+  import { dependentsOf, type ItemState, type Room } from '#lib/anchor/plan.ts';
   import { isComplete, overallPercent, roomPercent, roomState, stateOf, type Snapshot } from '#lib/anchor/progress.ts';
-  import { fillEdge, fillRect, isStrip } from '#lib/anchor/draw.ts';
+  import { fillEdge, fillRect, layoutLevels, wrapText } from '#lib/anchor/draw.ts';
 
   let { data } = $props();
   let theme = $state<Theme>('dark');
   // Starts from the server's copy, then follows the event stream (ANC-5).
   let snapshot = $state<Snapshot>(untrack(() => data.snapshot));
   let live = $state<'connecting' | 'live' | 'reconnecting'>('connecting');
-  let selectedId = $state<string>(untrack(() => data.rooms[0].id));
+  // Opens on the phase being worked on, else the lowest one not finished.
+  let selectedId = $state<string>(untrack(() => {
+    const at = (s: string) => data.rooms.find((r: Room) => roomState(r, data.snapshot.states) === s);
+    return (at('doing') ?? at('todo') ?? data.rooms[0]).id;
+  }));
   // SVG animations can't be stopped from CSS: they are only drawn when the reader hasn't asked for reduced motion.
   let motion = $state(false);
 
   const rooms: Room[] = $derived(data.rooms);
+  const byId = $derived(new Map(rooms.map((r) => [r.id, r])));
+  const layout = $derived(layoutLevels(rooms));
   const overall = $derived(overallPercent(rooms, snapshot.states));
   const complete = $derived(isComplete(snapshot.states, rooms));
-  const selected = $derived(rooms.find((r) => r.id === selectedId) ?? rooms[0]);
+  const selected = $derived(byId.get(selectedId) ?? rooms[0]);
+  const neededBy = $derived(dependentsOf(rooms, selected.id));
+  /** The selected phase and the phases directly linked to it, highlighted together. */
+  const related = $derived(new Set([selected.id, ...selected.dependsOn, ...neededBy]));
   const counts = $derived.by(() => {
     const all = rooms.flatMap((r) => r.items.map((i) => stateOf(snapshot.states, i.id)));
     return { done: all.filter((s) => s === 'done').length, doing: all.filter((s) => s === 'doing').length, total: all.length };
   });
 
   const LABEL: Record<ItemState, string> = { todo: 'Not started', doing: 'In progress', done: 'Complete' };
+  const titleOf = (r: Room) => r.summary || `Phase ${r.phase}`;
 
   onMount(() => {
     try { theme = readTheme(localStorage.getItem(THEME_KEY)); } catch { /* keep dark */ }
@@ -44,10 +54,6 @@
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem(THEME_KEY, theme); } catch { /* not remembered */ }
   }
-
-  /** The roof runs from (20,200) up to the ridge at (400,40) and down to (780,200); scaffold posts stand under it. */
-  const roofY = (x: number) => 40 + (Math.abs(x - 400) * 160) / 380;
-  const POSTS = [115, 210, 305, 400, 495, 590, 685];
 
   function keyOpen(e: KeyboardEvent, id: string) {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectedId = id; }
@@ -72,8 +78,8 @@
   <section class="summary" aria-labelledby="h-overall">
     <div>
       <h2 id="h-overall">Anchor and the Regno live data platform</h2>
-      <p class="dim">Each room is a phase of the work plan. Rooms fill in as their parts are built; the roof goes on when everything is done.</p>
-      {#if data.planMissing}<p class="dim" data-testid="example">This build has no plan snapshot, so it shows example rooms.</p>{/if}
+      <p class="dim">Each block is a phase of the work plan, filling as its parts are built. A phase sits one level above the highest phase it depends on; the lines show what builds on what.</p>
+      {#if data.planMissing}<p class="dim" data-testid="example">This build has no plan snapshot, so it shows an example plan.</p>{/if}
     </div>
     <div class="overall">
       <span class="big" data-testid="overall">{overall}%</span>
@@ -88,16 +94,14 @@
   </section>
 
   <div class="layout">
-    <section class="plan" aria-label="Floor plan">
-      <svg viewBox="10 25 975 640" role="group" aria-label="Floor plan of the Anchor platform">
+    <section class="plan" aria-label="Levels of the solution">
+      <svg viewBox="0 0 {layout.width} {layout.height}" role="group" aria-label="Phases of the Anchor platform by level"
+        data-testid="levels" data-levels={layout.levels} data-complete={complete}>
         <defs>
           <pattern id="anc-grid" width="25" height="25" patternUnits="userSpaceOnUse">
             <path class="grid-line" d="M25 0H0V25" />
           </pattern>
-          <pattern id="anc-earth" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <line class="earth-line" x1="0" y1="0" x2="0" y2="12" />
-          </pattern>
-          <!-- Construction tape over rooms in progress; it creeps along unless motion is reduced. -->
+          <!-- Construction tape over phases in progress; it creeps along unless motion is reduced. -->
           <pattern id="anc-stripes" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
             <rect class="stripe" width="7" height="16" />
             {#if motion}
@@ -111,104 +115,111 @@
           <linearGradient id="anc-done" x1="0" y1="1" x2="0" y2="0">
             <stop offset="0" class="stop-good" /><stop offset="1" class="stop-good-soft" />
           </linearGradient>
-          <linearGradient id="anc-roof" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" class="stop-signal-2" /><stop offset="1" class="stop-good" />
-          </linearGradient>
+          <marker id="anc-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path class="arrow" d="M0 1L9 5L0 9z" />
+          </marker>
         </defs>
 
-        <!-- Backdrop: a blueprint grid above the ground, earth below it. -->
-        <rect class="sky" x="10" y="25" width="975" height="535" />
-        <rect class="earth" x="10" y="560" width="975" height="105" />
-        <rect class="earth-hatch" x="10" y="560" width="975" height="105" />
+        <rect class="grid" width={layout.width} height={layout.height} />
 
-        <!-- Chimney, then the roof over it: scaffolding until every room is complete, then a finished roof (ANC-4). -->
-        <polygon class="chimney" class:on={complete} points="600,86 640,86 640,141.5 600,124.6" data-testid="chimney" />
-        {#if complete && motion}
-          <g class="smoke" aria-hidden="true">
-            <circle cx="620" cy="72" r="7" /><circle cx="630" cy="56" r="9" /><circle cx="622" cy="36" r="11" />
-          </g>
-        {/if}
-        <polygon class="roof" class:on={complete} points="20,200 400,40 780,200" data-testid="roof" data-complete={complete} />
-        {#if !complete}
-          <g class="scaffold" aria-hidden="true" data-testid="scaffold">
-            <line x1="20" y1="200" x2="780" y2="200" />
-            {#each POSTS as x, i (x)}
-              <line x1={x} y1="200" x2={x} y2={roofY(x)} />
-              <!-- Braces lean in towards the ridge on both sides. -->
-              {#if i < POSTS.length - 1}
-                {@const b = POSTS[i + 1]}
-                <line x1={x} y1={x < 400 ? 200 : roofY(x)} x2={b} y2={x < 400 ? roofY(b) : 200} />
-              {/if}
-            {/each}
-          </g>
-          <text class="roof-note" x="400" y="120" text-anchor="middle">The roof goes on at 100%</text>
-        {/if}
+        <!-- One band per level, the foundation at the bottom. -->
+        {#each layout.bandY as y, l (l)}
+          <line class="band-line" x1="8" y1={y + 42} x2={layout.width - 8} y2={y + 42} />
+          <text class="level" x="14" y={y + 4} data-testid="level-label">L{l}</text>
+        {/each}
 
-        <!-- Ground line between the foundations and the basement, and the walkway to the factory wing. -->
-        <line class="ground" x1="10" y1="560" x2="985" y2="560" />
-        <rect class="walk" x="760" y="420" width="70" height="40" />
-        <text class="caption" x="900" y="280" text-anchor="middle">Factory</text>
-        <text class="caption below" x="400" y="655" text-anchor="middle">Below ground</text>
+        <!-- What builds on what: a line from each phase up to every phase that depends on it. -->
+        {#each layout.edges as e (e.from + '>' + e.to)}
+          {@const fromDone = roomState(byId.get(e.from)!, snapshot.states) === 'done'}
+          <path class="link" class:ready={fromDone} class:on={e.from === selected.id || e.to === selected.id}
+            d={e.d} marker-end="url(#anc-arrow)" data-testid="link" data-from={e.from} data-to={e.to} />
+        {/each}
 
         {#each rooms as room (room.id)}
+          {@const r = layout.rect.get(room.id)!}
           {@const pct = roomPercent(room, snapshot.states)}
           {@const state = roomState(room, snapshot.states)}
-          {@const f = fillRect(room, pct)}
-          {@const edge = fillEdge(room, pct)}
+          {@const f = fillRect(r, pct)}
+          {@const edge = fillEdge(r, pct)}
+          {@const lines = wrapText(titleOf(room), Math.max(8, Math.floor((r.w - 20) / 7.4)), 2)}
           <g
             class="room"
             class:selected={room.id === selected.id}
+            class:dim={!related.has(room.id)}
             data-testid="room"
             data-room={room.id}
+            data-level={layout.level.get(room.id)}
             data-state={state}
             data-percent={pct}
             role="button"
             tabindex="0"
-            aria-label="{room.name}, Phase {room.phase}, {pct}% complete"
+            aria-label="Phase {room.phase}: {titleOf(room)}, level {layout.level.get(room.id)}, {pct}% complete"
             aria-pressed={room.id === selected.id}
             onclick={() => (selectedId = room.id)}
             onkeydown={(e) => keyOpen(e, room.id)}
           >
-            <rect class="floor" x={room.rect.x} y={room.rect.y} width={room.rect.w} height={room.rect.h} />
-            <rect class="fill {state}" x={f.x} y={f.y} width={f.w} height={f.h} />
-            {#if state === 'doing'}
-              <rect class="tape" x={f.x} y={f.y} width={f.w} height={f.h} data-testid="tape" />
-            {/if}
-            {#if edge}<line class="edge {state}" {...edge} />{/if}
-            <rect class="walls" x={room.rect.x} y={room.rect.y} width={room.rect.w} height={room.rect.h} />
+            <title>Phase {room.phase}: {titleOf(room)}</title>
+            <rect class="floor" x={r.x} y={r.y} width={r.w} height={r.h} rx="8" />
+            <clipPath id="anc-clip-{room.id}"><rect x={r.x} y={r.y} width={r.w} height={r.h} rx="8" /></clipPath>
+            <g clip-path="url(#anc-clip-{room.id})">
+              <rect class="fill {state}" x={f.x} y={f.y} width={f.w} height={f.h} />
+              {#if state === 'doing'}
+                <rect class="tape" x={f.x} y={f.y} width={f.w} height={f.h} data-testid="tape" />
+              {/if}
+              {#if edge}<line class="edge {state}" {...edge} />{/if}
+            </g>
+            <rect class="walls" x={r.x} y={r.y} width={r.w} height={r.h} rx="8" />
+            <text class="meta" x={r.x + 10} y={r.y + 17}>PHASE {room.phase}</text>
             {#if state === 'done'}
-              {@const bx = room.rect.x + room.rect.w - 16}
-              {@const by = isStrip(room) ? room.rect.y + room.rect.h / 2 : room.rect.y + room.rect.h - 16}
               <g class="tick" data-testid="tick">
-                <circle cx={bx} cy={by} r="10" />
-                <path d="M{bx - 4.5} {by}l3 3.2 6-6.4" />
+                <circle cx={r.x + r.w - 16} cy={r.y + 13} r="8" />
+                <path d="M{r.x + r.w - 19.5} {r.y + 13}l2.4 2.6 4.8-5.2" />
               </g>
-            {/if}
-            {#if isStrip(room)}
-              <text class="name" x={room.rect.x + 12} y={room.rect.y + room.rect.h / 2 + 5}>{room.name}
-                <tspan class="meta"> · Phase {room.phase} · {pct}%</tspan></text>
             {:else}
-              <text class="name" x={room.rect.x + room.rect.w / 2} y={room.rect.y + 28} text-anchor="middle">{room.name}</text>
-              <text class="meta" x={room.rect.x + room.rect.w / 2} y={room.rect.y + 46} text-anchor="middle">Phase {room.phase}</text>
-              <text class="pct" x={room.rect.x + room.rect.w / 2} y={room.rect.y + room.rect.h / 2 + 30} text-anchor="middle">{pct}%</text>
+              <text class="pct" x={r.x + r.w - 10} y={r.y + 18} text-anchor="end">{pct}%</text>
             {/if}
+            {#each lines as line, i (i)}
+              <text class="name" x={r.x + 10} y={r.y + 38 + i * 16}>{line}</text>
+            {/each}
           </g>
         {/each}
-        <!-- Drawn last so no neighbouring wall covers part of it. -->
-        <rect class="selection" x={selected.rect.x} y={selected.rect.y} width={selected.rect.w} height={selected.rect.h} />
+        <!-- Drawn last so no neighbouring block covers part of it. -->
+        {#if layout.rect.get(selected.id)}
+          {@const sr = layout.rect.get(selected.id)!}
+          <rect class="selection" x={sr.x} y={sr.y} width={sr.w} height={sr.h} rx="8" />
+        {/if}
+        {#if complete}
+          <text class="done-note" x={layout.width / 2} y="18" text-anchor="middle" data-testid="complete">Every level complete</text>
+        {/if}
       </svg>
       <ul class="legend" aria-label="Legend">
         <li><span class="swatch todo"></span>Not started</li>
         <li><span class="swatch doing"></span>In progress</li>
         <li><span class="swatch done"></span>Complete</li>
-        <li><span class="swatch scaffold"></span>Roof: goes on at 100%</li>
+        <li><span class="swatch link"></span>Builds on (arrow points to the phase that needs it)</li>
       </ul>
     </section>
 
     <aside>
       <section aria-labelledby="h-room" data-testid="panel">
-        <h2 id="h-room">{selected.name} <span class="dim">· Phase {selected.phase}</span></h2>
-        <p class="dim">{selected.summary} · {roomPercent(selected, snapshot.states)}%</p>
+        <h2 id="h-room">Phase {selected.phase} <span class="dim">· Level {layout.level.get(selected.id)} · {roomPercent(selected, snapshot.states)}%</span></h2>
+        <p class="goal">{titleOf(selected)}</p>
+        <dl class="relations">
+          <dt>Builds on</dt>
+          <dd data-testid="builds-on">
+            {#each selected.dependsOn as id (id)}
+              <button type="button" class="chip" data-state={roomState(byId.get(id)!, snapshot.states)} onclick={() => (selectedId = id)}
+                title={titleOf(byId.get(id)!)}>Phase {id}</button>
+            {:else}<span class="dim">Nothing: a starting point</span>{/each}
+          </dd>
+          <dt>Needed by</dt>
+          <dd data-testid="needed-by">
+            {#each neededBy as id (id)}
+              <button type="button" class="chip" data-state={roomState(byId.get(id)!, snapshot.states)} onclick={() => (selectedId = id)}
+                title={titleOf(byId.get(id)!)}>Phase {id}</button>
+            {:else}<span class="dim">Nothing: a top level</span>{/each}
+          </dd>
+        </dl>
         <ul class="items">
           {#each selected.items as item (item.id)}
             {@const s = stateOf(snapshot.states, item.id)}
@@ -291,63 +302,63 @@
   .plan { padding: 12px; }
   svg { width: 100%; height: auto; display: block; }
 
-  /* Backdrop */
-  .sky { fill: url(#anc-grid); }
+  /* Backdrop and levels */
+  .grid { fill: url(#anc-grid); }
   .grid-line { fill: none; stroke: var(--line-soft); stroke-width: 1; }
-  .earth { fill: var(--bg-deep); }
-  .earth-hatch { fill: url(#anc-earth); }
-  .earth-line { stroke: var(--line-soft); stroke-width: 2; }
+  .band-line { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 6; }
+  .level { fill: var(--ink-faint); font: 700 13px var(--mono); letter-spacing: 0.04em; }
   .stripe { fill: var(--on-signal); fill-opacity: 0.14; }
   .stop-signal { stop-color: var(--signal); }
   .stop-signal-2 { stop-color: var(--signal-2); }
   .stop-good { stop-color: var(--good); }
   .stop-good-soft { stop-color: var(--good); stop-opacity: 0.55; }
+  .done-note { fill: var(--good); font: 700 13px var(--body); letter-spacing: 0.08em; text-transform: uppercase; }
 
-  /* Roof and chimney */
-  .roof { fill: none; stroke: var(--ink-faint); stroke-width: 3; stroke-dasharray: 10 8; stroke-linejoin: round; transition: fill 0.6s ease; }
-  .roof.on { fill: url(#anc-roof); fill-opacity: 0.85; stroke: var(--good); stroke-dasharray: none; filter: drop-shadow(0 0 14px var(--good)); }
-  .scaffold line { stroke: var(--line); stroke-width: 2; }
-  .chimney { fill: var(--bg-alt); stroke: var(--ink-faint); stroke-width: 2; stroke-dasharray: 6 5; }
-  .chimney.on { fill: var(--panel-2); stroke: var(--good); stroke-dasharray: none; }
-  .smoke circle { fill: var(--ink-faint); opacity: 0; animation: smoke 3.6s ease-out infinite; }
-  .smoke circle:nth-child(2) { animation-delay: 1.2s; }
-  .smoke circle:nth-child(3) { animation-delay: 2.4s; }
-  @keyframes smoke { 0% { opacity: 0; transform: translateY(12px); } 30% { opacity: 0.45; } 100% { opacity: 0; transform: translateY(-18px); } }
-  .roof-note { fill: var(--ink-dim); font: 600 14px var(--body); letter-spacing: 0.02em; paint-order: stroke; stroke: var(--panel); stroke-width: 6px; }
-  .ground { stroke: var(--ink-faint); stroke-width: 2; }
-  .walk { fill: var(--bg-alt); stroke: var(--line); stroke-width: 2; stroke-dasharray: 6 4; }
-  .caption { fill: var(--ink-faint); font: 600 13px var(--body); text-transform: uppercase; letter-spacing: 0.08em; }
-  .caption.below { fill: var(--ink-dim); }
+  /* What builds on what */
+  .link { fill: none; stroke: var(--ink-faint); stroke-width: 1.6; stroke-opacity: 0.45; transition: stroke 0.3s ease, stroke-opacity 0.3s ease; }
+  .link.ready { stroke: var(--good); stroke-opacity: 0.4; }
+  .link.on { stroke: var(--signal-2); stroke-opacity: 1; stroke-width: 2.4; filter: drop-shadow(0 0 4px var(--signal-glow)); }
+  .arrow { fill: context-stroke; }
 
-  /* Rooms */
-  .room { cursor: pointer; outline: none; transition: filter 0.2s ease; }
-  .room:hover, .room:focus-visible { filter: drop-shadow(0 0 10px var(--signal-glow)); }
+  /* Phases */
+  .room { cursor: pointer; outline: none; transition: filter 0.2s ease, opacity 0.3s ease; }
+  .room.dim { opacity: 0.55; }
+  .room:hover, .room:focus-visible { opacity: 1; filter: drop-shadow(0 0 10px var(--signal-glow)); }
   .room.selected { filter: drop-shadow(0 0 16px var(--signal-active-glow)); }
   .floor { fill: var(--bg-alt); }
   .fill { transition: all 0.6s ease; }
   .fill.todo { fill: transparent; }
   .fill.doing { fill: url(#anc-doing); fill-opacity: 0.6; }
-  .fill.done { fill: url(#anc-done); fill-opacity: 0.55; }
+  .fill.done { fill: url(#anc-done); fill-opacity: 0.5; }
   .tape { fill: url(#anc-stripes); pointer-events: none; transition: all 0.6s ease; }
-  .edge { stroke-width: 3; stroke-linecap: round; pointer-events: none; }
+  .edge { stroke-width: 3; pointer-events: none; }
   .edge.doing { stroke: var(--signal-2); filter: drop-shadow(0 0 6px var(--signal-2)); }
   .edge.done { stroke: var(--good); }
-  .walls { fill: none; stroke: var(--line); stroke-width: 5; stroke-linejoin: round; }
+  .walls { fill: none; stroke: var(--line); stroke-width: 2.5; }
   .room[data-state='doing'] .walls { stroke: var(--signal); animation: pulse 2.4s ease-in-out infinite; }
   .room[data-state='done'] .walls { stroke: var(--good); stroke-opacity: 0.7; }
   .room:hover .walls, .room:focus-visible .walls { stroke: var(--signal-2); }
-  .selection { fill: none; stroke: var(--signal-2); stroke-width: 6; stroke-linejoin: round; pointer-events: none; }
+  .selection { fill: none; stroke: var(--signal-2); stroke-width: 3.5; pointer-events: none; }
   @keyframes pulse { 50% { stroke-opacity: 0.45; } }
   .tick circle { fill: var(--good); }
-  .tick path { fill: none; stroke: var(--bg); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .tick path { fill: none; stroke: var(--bg); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .tick { pointer-events: none; }
-  .name { fill: var(--ink); font: 600 16px var(--display); pointer-events: none; }
-  .meta { fill: var(--ink-dim); font: 12px var(--body); pointer-events: none; }
-  .pct { fill: var(--ink); font: 700 26px var(--display); pointer-events: none; }
+  .name { fill: var(--ink); font: 600 13px var(--display); pointer-events: none; }
+  .meta { fill: var(--ink-dim); font: 700 10.5px var(--mono); letter-spacing: 0.06em; pointer-events: none; }
+  .pct { fill: var(--ink); font: 700 14px var(--display); pointer-events: none; }
   @media (prefers-reduced-motion: reduce) {
-    .room[data-state='doing'] .walls, .smoke circle { animation: none; }
-    .fill, .tape, .room { transition: none; }
+    .room[data-state='doing'] .walls { animation: none; }
+    .fill, .tape, .room, .link { transition: none; }
   }
+
+  /* Side panel: how the selected phase relates to the others */
+  .goal { margin: 2px 0 10px; font-weight: 600; }
+  .relations { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0 0 10px; font-size: 0.85rem; align-items: center; }
+  .relations dt { color: var(--ink-faint); font: 600 0.72rem var(--body); text-transform: uppercase; letter-spacing: 0.06em; }
+  .relations dd { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { padding: 2px 9px; font: 600 0.78rem var(--mono); border-radius: 999px; }
+  .chip[data-state='done'] { border-color: var(--good); color: var(--good); }
+  .chip[data-state='doing'] { border-color: var(--signal-2); color: var(--signal-2); }
 
   .legend { display: flex; gap: 16px; list-style: none; padding: 8px 8px 0; margin: 0; font-size: 0.85rem; color: var(--ink-dim); flex-wrap: wrap; }
   .legend li { display: inline-flex; gap: 6px; align-items: center; }
@@ -355,7 +366,7 @@
   .swatch.todo { background: var(--bg-alt); }
   .swatch.doing { background: var(--signal); }
   .swatch.done { background: var(--good); }
-  .swatch.scaffold { background: transparent; border: 2px dashed var(--ink-faint); }
+  .swatch.link { width: 22px; height: 0; border: 0; border-top: 2px solid var(--signal-2); border-radius: 0; }
 
   .items, .feed { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
   .items li { position: relative; display: grid; grid-template-columns: 22px 38px 1fr; gap: 8px; align-items: baseline; font-size: 0.9rem; }

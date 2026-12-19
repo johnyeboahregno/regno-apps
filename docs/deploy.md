@@ -54,7 +54,8 @@ To manage the runner: `sudo ./svc.sh status` in `~/actions-runner-apps`. Its reg
       ANCHOR_PLAN_MD=<path to the work plan Markdown> node scripts/build-anchor-plan.ts     # writes src/lib/anchor/plan.json
       node scripts/anchor-progress.ts --set 4.5=done --note "What was done"            # updates src/lib/anchor/progress.json
 
-  `npm run package` includes whatever snapshots are present. Without them, `/anchor` shows example rooms.
+  `npm run package` includes whatever snapshots are present. Without them, `/anchor` shows an example plan.
+  After the work plan's phases or "Depends on" column change, rebuild the plan snapshot with `scripts/build-anchor-plan.ts`.
 - **Live pushes (optional, root, once).** Create the push token and re-run `deploy.sh` so the app reads it. The token is generated
   straight into the Secret, never printed:
 

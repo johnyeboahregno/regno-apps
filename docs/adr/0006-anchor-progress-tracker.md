@@ -5,13 +5,14 @@
 - Ticket: #28. Plan: [docs/plans/anchor-progress.md](../plans/anchor-progress.md).
 
 ## Context
-`/anchor` shows the build of the Anchor platform as the floor plan of a house. Each room is a phase of a work plan, and each room
-fills in as that phase's items are done. The work plan lives in a **private** repository. This repository is **public**. Progress
+`/anchor` shows the build of the Anchor platform as levels of the solution. Each block is a phase of a work plan and fills in as
+that phase's items are done; its level comes from the phases it depends on. (It was first drawn as a house with named rooms; see the
+amendment below.) The work plan lives in a **private** repository. This repository is **public**. Progress
 is reported by an agent while it works, which is a machine and can't sign in through auth.regno.ai.
 
 ## Decision
-1. **Only the house is committed.** `src/lib/anchor/plan.ts` holds room names, the phase each room stands for, and where it is
-   drawn. What is in each phase (summary and items) and the progress notes are snapshots that are **never committed**
+1. **Nothing about the plan's content is committed.** `src/lib/anchor/plan.ts` holds only the model and its checks. The phases,
+   their goals, items and dependencies, and the progress notes, are snapshots that are **never committed**
    (`.gitignore`), the same way the App Directory handles its data (ADR 0005):
    - `scripts/build-anchor-plan.ts` reads the work plan's Markdown (`ANCHOR_PLAN_MD`) into `src/lib/anchor/plan.json`;
    - `scripts/anchor-progress.ts` records progress in `src/lib/anchor/progress.json`.
@@ -19,7 +20,7 @@ is reported by an agent while it works, which is a machine and can't sign in thr
    signed-in member's response. The shared progress logic (`src/lib/anchor/progress.ts`) takes rooms and IDs as arguments, so no
    plan data is bundled into the page's JavaScript. The build is checked for this.
 3. **Committed examples keep the build working.** `plan.example.json` and `progress.example.json` are generic. With no snapshot,
-   the page shows example rooms and says so.
+   the page shows an example plan and says so.
 4. **Live over Server-Sent Events.** `GET /anchor/events` (signed in) sends the whole snapshot at once and on every change, with a
    ping every 15 s.
 5. **Pushing uses a bearer token, not a session.** `POST /anchor/api/progress` checks `Authorization: Bearer <PROGRESS_TOKEN>` in
@@ -44,3 +45,11 @@ is reported by an agent while it works, which is a machine and can't sign in thr
 - **Sign the agent in through auth.regno.ai.** Rejected: interactive sign-in isn't possible for a machine, and a long-lived session
   cookie would be worse than a scoped, revocable token.
 - **A volume for progress.** Rejected for now: the build-carried baseline is enough, and this app has had no volume so far.
+
+## Amendment, 2026-12-19: levels instead of a house
+The owner asked for no house or room names, but for the levels of the solution, with how phases relate deciding their level. The
+house layout (fixed room names and rectangles in `plan.ts`) is gone. The plan snapshot now carries each phase's `dependsOn`, read
+from the work plan's "Depends on" column, and the drawing is computed from it: a phase sits one level above the highest phase it
+depends on. Because the dependencies are part of the private snapshot, nothing about the plan's structure is committed either;
+the committed example has generic dependencies.
+

@@ -1,7 +1,7 @@
 // /anchor (#28). The real plan and progress are never committed (ADR 0006): these tests use their own fixtures and the committed
 // examples, and the data-loading tests hold for whichever snapshot this machine has.
 import { describe, expect, it, vi } from 'vitest';
-import { buildRooms, itemIds, LAYOUT, type ItemState, type Room } from '../../src/lib/anchor/plan.ts';
+import { buildRooms, dependentsOf, itemIds, levelsOf, type ItemState, type Room } from '../../src/lib/anchor/plan.ts';
 import { parsePlanMarkdown } from '../../src/lib/anchor/plan-md.ts';
 import {
   ACTIVITY_MAX, applyUpdate, emptySnapshot, isComplete, isSnapshot, NOTE_MAX, overallPercent, roomPercent, roomState, stateOf,
@@ -16,45 +16,62 @@ import { decide } from '../../src/lib/server/auth.ts';
 import { ssePush } from '../../src/lib/sse.ts';
 import { parseArgs } from '../../scripts/anchor-progress.ts';
 
-const room: Room = { id: 'r', name: 'R', phase: 'P', summary: '', rect: { x: 0, y: 0, w: 1, h: 1 }, items: [
+const room: Room = { id: 'r', phase: 'P', summary: '', dependsOn: [], items: [
   { id: 'r.1', title: 'a' }, { id: 'r.2', title: 'b' }, { id: 'r.3', title: 'c' }, { id: 'r.4', title: 'd' }
 ] };
 const ids = new Set(['r.1', 'r.2', 'r.3', 'r.4']);
 const snap = (states: Snapshot['states'] = {}): Snapshot => ({ ...emptySnapshot(), states });
 const now = () => new Date('2026-12-19T12:00:00Z');
 
-describe('ANC-2 the house', () => {
-  it('has one room per phase, D then 0 to 9', () => {
-    expect(LAYOUT.map((r) => r.phase).sort()).toEqual(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'D']);
-    expect(new Set(LAYOUT.map((r) => r.id)).size).toBe(LAYOUT.length);
+describe('ANC-2 levels of the solution', () => {
+  const phases = (deps: Record<string, string[]>) => Object.entries(deps).map(([id, dependsOn]) => ({ id, dependsOn }));
+
+  it('puts a phase one level above the highest phase it depends on', () => {
+    // The shape of the real plan: phases 3 and 4 run side by side once phase 2 is done.
+    const levels = levelsOf(phases({
+      D: [], 0: ['D'], 1: ['0'], 2: ['1'], 3: ['2'], 4: ['1', '2'], 5: ['4'], 6: ['5'], 7: ['4'], 8: ['2', '3'], 9: ['3', '4']
+    }));
+    expect(Object.fromEntries(levels)).toEqual({ D: 0, 0: 1, 1: 2, 2: 3, 3: 4, 4: 4, 5: 5, 6: 6, 7: 5, 8: 5, 9: 5 });
   });
-  it('keeps every room inside the drawing', () => {
-    for (const r of LAYOUT) {
-      expect(r.rect.x).toBeGreaterThanOrEqual(0);
-      expect(r.rect.y).toBeGreaterThanOrEqual(0);
-      expect(r.rect.x + r.rect.w).toBeLessThanOrEqual(1000);
-      expect(r.rect.y + r.rect.h).toBeLessThanOrEqual(660);
-    }
+  it('moves a phase up when it gains a dependency on a higher phase', () => {
+    expect(levelsOf(phases({ a: [], b: ['a'], c: ['a'] })).get('c')).toBe(1);
+    expect(levelsOf(phases({ a: [], b: ['a'], c: ['a', 'b'] })).get('c')).toBe(2);
+  });
+  it('refuses dependencies that go round in a circle', () => {
+    expect(() => levelsOf(phases({ a: ['c'], b: ['a'], c: ['b'] }))).toThrow(/circle/);
+  });
+  it('lists the phases that build on a phase', () => {
+    expect(dependentsOf(phases({ a: [], b: ['a'], c: ['a', 'b'] }), 'a')).toEqual(['b', 'c']);
   });
 });
 
 describe('ANC-2 the plan snapshot', () => {
-  it('builds the committed example into every room', () => {
+  it('builds the committed example into phases with their dependencies', () => {
     const rooms = buildRooms(planExample);
-    expect(rooms).toHaveLength(LAYOUT.length);
+    expect(rooms).toHaveLength(Object.keys(planExample).length);
     expect(rooms.every((r) => r.items.length > 0)).toBe(true);
+    expect(rooms.find((r) => r.id === '4')?.dependsOn).toEqual(['1', '2']);
+  });
+  it('treats a phase without dependsOn as a starting point', () => {
+    const { dependsOn: _drop, ...plain } = planExample['0'];
+    expect(buildRooms({ ...planExample, 0: plain }).find((r) => r.id === '0')?.dependsOn).toEqual([]);
   });
   it.each([
     ['not an object', []],
-    ['a missing phase', { ...planExample, 4: undefined }],
+    ['a phase that is not an object', { ...planExample, 4: 'x' }],
     ['an empty phase', { ...planExample, 4: { summary: 'x', items: [] } }],
     ['an item without a title', { ...planExample, 4: { summary: 'x', items: [{ id: '4.1' }] } }],
-    ['a repeated ID', { ...planExample, 4: { summary: 'x', items: [{ id: 'D.1', title: 'again' }] } }]
+    ['a repeated ID', { ...planExample, 4: { summary: 'x', items: [{ id: 'D.1', title: 'again' }] } }],
+    ['no phases', {}],
+    ['a dependency on a phase that is not in the plan', { ...planExample, 4: { ...planExample['4'], dependsOn: ['Z'] } }],
+    ['a phase that depends on itself', { ...planExample, 4: { ...planExample['4'], dependsOn: ['4'] } }],
+    ['dependencies in a circle', { ...planExample, D: { ...planExample.D, dependsOn: ['9'] } }]
   ])('refuses %s', (_name, raw) => {
     expect(() => buildRooms(raw)).toThrow();
   });
   it('is what this build loads: a valid plan in every room, and a baseline that fits it', () => {
-    expect(ROOMS).toHaveLength(LAYOUT.length);
+    expect(ROOMS.length).toBeGreaterThan(0);
+    expect(() => levelsOf(ROOMS)).not.toThrow();
     expect(ITEM_IDS.size).toBe(ROOMS.reduce((n, r) => n + r.items.length, 0));
     expect(isSnapshot(baseline, ITEM_IDS)).toBe(true);
   });
@@ -74,9 +91,18 @@ describe('ANC-2 reading the plan Markdown', () => {
   ].join('\n');
   it('takes phases from the headings, items from their tables and summaries from the overview', () => {
     expect(parsePlanMarkdown(md)).toEqual({
-      D: { summary: 'Design and decisions', items: [{ id: 'D.1', title: 'Analysis of the code' }, { id: 'D.2', title: 'A linked decision' }] },
-      0: { summary: 'Fixes and hygiene', items: [{ id: '0.1', title: 'Rotate the secret' }] }
+      D: { summary: 'Design and decisions', items: [{ id: 'D.1', title: 'Analysis of the code' }, { id: 'D.2', title: 'A linked decision' }], dependsOn: [] },
+      0: { summary: 'Fixes and hygiene', items: [{ id: '0.1', title: 'Rotate the secret' }], dependsOn: ['D'] }
     });
+  });
+  it('reads Depends on by its heading, keeping only phase keys ("2 (hub)" is phase 2)', () => {
+    const md = [
+      '## Phase overview', '', '| Phase | Goal | Depends on |', '|---|---|---|',
+      '| 1 | One | — |', '| 2 | Two | 1 |', '| 3 | Three | 1, 2 (hub) |', '',
+      '## Phase 1: x', '| 1.1 | a |', '## Phase 2: y', '| 2.1 | b |', '## Phase 3: z', '| 3.1 | c |'
+    ].join('\n');
+    const plan = parsePlanMarkdown(md);
+    expect([plan['1'].summary, plan['1'].dependsOn, plan['2'].dependsOn, plan['3'].dependsOn]).toEqual(['One', [], ['1'], ['1', '2']]);
   });
 });
 
