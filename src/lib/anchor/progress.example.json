@@ -1,0 +1,14 @@
+{
+  "rev": 0,
+  "updatedAt": "1970-01-01T00:00:00.000Z",
+  "states": {
+    "D.1": "done",
+    "D.2": "doing"
+  },
+  "activity": [
+    {
+      "at": "1970-01-01T00:00:00.000Z",
+      "text": "Example note"
+    }
+  ]
+}

@@ -9,3 +9,7 @@ playwright-report/
 dist/
 # The App Directory snapshot names private repositories: never commit it (scripts/build-directory.mjs writes it).
 src/lib/directory.json
+# The /anchor plan and progress describe a private repository's plans: never commit them (ADR 0006).
+# scripts/build-anchor-plan.ts writes plan.json; scripts/anchor-progress.ts writes progress.json.
+src/lib/anchor/plan.json
+src/lib/anchor/progress.json

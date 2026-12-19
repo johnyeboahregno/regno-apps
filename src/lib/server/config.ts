@@ -3,6 +3,7 @@
 import { env } from 'node:process';
 import { createOidcClient, loadOidcConfig } from './oidc.ts';
 import { sessionKey } from './auth.ts';
+import { progressToken } from './progress-token.ts';
 
 export const oidcConfig = loadOidcConfig(env);
 export const key = (() => {
@@ -19,3 +20,5 @@ export const SESSION_COOKIE = INSECURE ? 'regno_apps' : '__Host-regno_apps';
 export const OIDC_COOKIE = INSECURE ? 'regno_apps_signin' : '__Host-regno_apps_signin';
 /** How long a sign-in lasts here. Removing someone at auth.regno.ai takes effect when it ends. */
 export const SESSION_SECONDS = Number(env.SESSION_HOURS || 8) * 3600;
+/** The /anchor progress push token (Secret regno-apps-progress, ADR 0006). Null: pushing is off and the endpoint answers 404. */
+export const PROGRESS_TOKEN = progressToken(env.PROGRESS_TOKEN);

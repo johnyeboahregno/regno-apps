@@ -21,6 +21,10 @@ styled with the Regno UI themes Midnight (dark, default) and Daylight (light) fr
   public static files (served before the sign-in check), see [ADR 0003](docs/adr/0003-installable-app.md).
 - Content-Security-Policy: set in `vite.config.ts`. The one inline script in `src/app.html` is allowed by its hash.
 
+- Anchor build: [`src/routes/anchor`](src/routes/anchor), at `/anchor`. The Anchor platform's build shown as a floor plan that
+  fills in, live over Server-Sent Events (`/anchor/events`). Progress is pushed with a bearer token to `/anchor/api/progress`. The
+  plan and progress are private snapshots, never committed ([ADR 0006](docs/adr/0006-anchor-progress-tracker.md)).
+
 ## Develop
 
     npm install

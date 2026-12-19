@@ -46,6 +46,26 @@ The workflow does not change the Kubernetes setup (`deploy/k8s/app.yaml`): that 
 To change the secret: `printf %s '<orgs>' | gh secret set DIRECTORY_ORGS -R johnyeboahregno/regno-apps`.
 To manage the runner: `sudo ./svc.sh status` in `~/actions-runner-apps`. Its registration is per repository.
 
+## /anchor progress tracker (ADR 0006)
+- **Data.** The plan and progress snapshots are git-ignored and built on this machine:
+
+      ANCHOR_PLAN_MD=<path to the work plan Markdown> node scripts/build-anchor-plan.ts     # writes src/lib/anchor/plan.json
+      node scripts/anchor-progress.ts --set 4.5=done --note "What was done"            # updates src/lib/anchor/progress.json
+
+  `npm run package` includes whatever snapshots are present. Without them, `/anchor` shows example rooms.
+- **Live pushes (optional, root, once).** Create the push token and re-run `deploy.sh` so the app reads it. The token is generated
+  straight into the Secret, never printed:
+
+      sudo k3s kubectl -n regno-apps create secret generic regno-apps-progress --from-literal=token="$(openssl rand -hex 32)"
+      sudo bash /home/regno-agent/work/regno-apps/deploy/deploy.sh
+
+  To push live, give the agent the same token as `ANCHOR_PROGRESS_TOKEN`. Until the token exists, `POST /anchor/api/progress`
+  answers 404 and progress shows up with each deploy.
+- **Check it:**
+
+      curl -s -o /dev/null -w '%{http_code}\n' -H 'Accept: application/json' https://apps.regno.ai/anchor      # 401
+      curl -s -o /dev/null -w '%{http_code}\n' -X POST https://apps.regno.ai/anchor/api/progress                  # 404 (no token) or 401
+
 ## Ship (needs the owner's approval)
 
     npm ci && npm test && npm run test:e2e
