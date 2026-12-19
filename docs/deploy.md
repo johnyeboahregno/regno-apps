@@ -36,7 +36,9 @@ Hosted like familychat.regno.ai: this server's k3s, behind Cloudflare, Caddy and
 ## Deploy from GitHub Actions (#24)
 `.github/workflows/deploy.yml` checks every push and pull request on GitHub's runner. A push to master then deploys from this
 server's runner (service `actions.runner.johnyeboahregno-regno-apps.regno-apps-server`, labels `self-hosted, linux, apps`), as
-regno-agent, the same way regno-lists is deployed. Merging to master therefore deploys. The steps:
+regno-agent, the same way regno-lists is deployed. Merging to master therefore deploys. There is no `actions/checkout`, so the
+job's steps run in the clone itself (`defaults.run.working-directory: /home/regno-agent/work/regno-apps`); a `cd` in one step
+does not carry to the next. The clone must be on `master` with no uncommitted changes, or the fast-forward fails. The steps:
 1. `git fetch` and fast-forward the code in `~/work/regno-apps`.
 2. `npm ci`, then `node scripts/build-directory.mjs` with the `DIRECTORY_ORGS` secret (the App Directory snapshot is made here
    and never committed; the deploy stops if the secret is missing, so the directory cannot ship empty), then `npm run package`.
