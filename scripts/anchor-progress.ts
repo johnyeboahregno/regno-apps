@@ -1,8 +1,10 @@
 // Records progress on /anchor (ADR 0006): updates the local snapshot src/lib/anchor/progress.json (git-ignored), so the next build
-// carries it, and pushes the same update to the live page when ANCHOR_PROGRESS_TOKEN is set.
+// carries it, and pushes the same update to the live page (and so to every open /anchor over SSE) when it has the push token.
 //   node scripts/anchor-progress.ts --set 4.5=done --set 4.6=doing --note "Recorder writes to Mongo"
-//   ANCHOR_PROGRESS_URL defaults to https://apps.regno.ai/anchor/api/progress.
+// The token is ANCHOR_PROGRESS_TOKEN, or else the file ~/.config/regno/anchor-progress.token (ANCHOR_PROGRESS_TOKEN_FILE to
+// move it). ANCHOR_PROGRESS_URL defaults to https://apps.regno.ai/anchor/api/progress.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { buildRooms, itemIds } from '#lib/anchor/plan.ts';
 import { applyUpdate, emptySnapshot, isSnapshot, overallPercent, type Snapshot } from '#lib/anchor/progress.ts';
@@ -28,6 +30,18 @@ export function parseArgs(argv: string[]): { updates: { id: string; state: strin
   return { updates, note };
 }
 
+/** The push token: the environment variable first, then the token file. Undefined when neither has one. */
+export function pushToken(
+  env: Record<string, string | undefined>,
+  read: (file: string) => string | undefined = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : undefined),
+  home: string = homedir()
+): string | undefined {
+  const fromEnv = env.ANCHOR_PROGRESS_TOKEN?.trim();
+  if (fromEnv) return fromEnv;
+  const file = env.ANCHOR_PROGRESS_TOKEN_FILE || join(home, '.config', 'regno', 'anchor-progress.token');
+  return read(file)?.trim() || undefined;
+}
+
 async function main() {
   if (!existsSync(planFile)) throw new Error('No plan snapshot. Run scripts/build-anchor-plan.ts first.');
   const rooms = buildRooms(JSON.parse(readFileSync(planFile, 'utf8')));
@@ -42,11 +56,16 @@ async function main() {
   writeFileSync(progressFile, JSON.stringify(result.snapshot, null, 2) + '\n');
   console.log(`Local snapshot: ${overallPercent(rooms, result.snapshot.states)}% overall, rev ${result.snapshot.rev}`);
 
-  const token = process.env.ANCHOR_PROGRESS_TOKEN;
-  if (!token) { console.log('Not pushed: ANCHOR_PROGRESS_TOKEN is not set (the next deploy carries it).'); return; }
+  const token = pushToken(process.env);
+  if (!token) {
+    console.error('NOT PUSHED to the live page: no token in ANCHOR_PROGRESS_TOKEN or ~/.config/regno/anchor-progress.token. Only the next deploy will carry it.');
+    return;
+  }
   const url = process.env.ANCHOR_PROGRESS_URL ?? 'https://apps.regno.ai/anchor/api/progress';
   const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
-  console.log(`Pushed to ${new URL(url).host}: ${res.status} ${await res.text()}`);
+  const text = await res.text();
+  if (!res.ok) throw new Error(`Push to ${new URL(url).host} failed: ${res.status} ${text}`);
+  console.log(`Pushed to ${new URL(url).host}: ${res.status} ${text}`);
 }
 
 if (import.meta.main) main().catch((e) => { console.error(e instanceof Error ? e.message : e); process.exit(1); });

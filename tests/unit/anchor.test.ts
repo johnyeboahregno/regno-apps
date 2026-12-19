@@ -14,7 +14,7 @@ import { bearerMatches, progressToken } from '../../src/lib/server/progress-toke
 import { createProgressStore } from '../../src/lib/server/progress-store.ts';
 import { decide } from '../../src/lib/server/auth.ts';
 import { ssePush } from '../../src/lib/sse.ts';
-import { parseArgs } from '../../scripts/anchor-progress.ts';
+import { parseArgs, pushToken } from '../../scripts/anchor-progress.ts';
 
 const room: Room = { id: 'r', name: 'R', phase: 'P', summary: '', rect: { x: 0, y: 0, w: 1, h: 1 }, items: [
   { id: 'r.1', title: 'a' }, { id: 'r.2', title: 'b' }, { id: 'r.3', title: 'c' }, { id: 'r.4', title: 'd' }
@@ -230,5 +230,15 @@ describe('ANC-7 the progress script', () => {
   it('refuses a malformed --set or an unknown argument', () => {
     expect(() => parseArgs(['--set', '4.5'])).toThrow();
     expect(() => parseArgs(['--force'])).toThrow();
+  });
+
+  it('finds the push token in the environment first, then in the token file, so updates reach the live page', () => {
+    const files: Record<string, string> = { '/home/a/.config/regno/anchor-progress.token': 'from-file\n', '/x/t': ' moved ' };
+    const read = (f: string) => files[f];
+    expect(pushToken({ ANCHOR_PROGRESS_TOKEN: 'from-env' }, read, '/home/a')).toBe('from-env');
+    expect(pushToken({}, read, '/home/a')).toBe('from-file');
+    expect(pushToken({ ANCHOR_PROGRESS_TOKEN: '  ' }, read, '/home/a')).toBe('from-file');
+    expect(pushToken({ ANCHOR_PROGRESS_TOKEN_FILE: '/x/t' }, read, '/home/a')).toBe('moved');
+    expect(pushToken({}, read, '/home/b')).toBeUndefined();
   });
 });

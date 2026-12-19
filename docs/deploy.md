@@ -61,8 +61,11 @@ To manage the runner: `sudo ./svc.sh status` in `~/actions-runner-apps`. Its reg
       sudo k3s kubectl -n regno-apps create secret generic regno-apps-progress --from-literal=token="$(openssl rand -hex 32)"
       sudo bash /home/regno-agent/work/regno-apps/deploy/deploy.sh
 
-  To push live, give the agent the same token as `ANCHOR_PROGRESS_TOKEN`. Until the token exists, `POST /anchor/api/progress`
-  answers 404 and progress shows up with each deploy.
+  To push live, give the agent the same token: in `ANCHOR_PROGRESS_TOKEN`, or in the file `~/.config/regno/anchor-progress.token`
+  (mode 600), which `scripts/anchor-progress.ts` reads when the variable is not set. Every push reaches open `/anchor` pages over
+  SSE at once. Without a token the script only updates the local snapshot and says `NOT PUSHED`; a failed push stops with an
+  error. Until the Secret exists, `POST /anchor/api/progress` answers 404 and progress shows up with each deploy.
+  Live pushes are held in memory: a deploy or restart starts again from the snapshot in the build, which the script keeps in step.
 - **Check it:**
 
       curl -s -o /dev/null -w '%{http_code}\n' -H 'Accept: application/json' https://apps.regno.ai/anchor      # 401
