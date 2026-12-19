@@ -67,6 +67,10 @@ spec:
               valueFrom: { secretKeyRef: { name: regno-apps-oidc, key: client-secret, optional: true } }
             - name: SESSION_SECRET
               valueFrom: { secretKeyRef: { name: regno-apps-session, key: session-secret, optional: true } }
+            # /anchor progress push token (ADR 0006). Optional: without it POST /anchor/api/progress answers 404 and /anchor shows the
+            # progress committed in the build.
+            - name: PROGRESS_TOKEN
+              valueFrom: { secretKeyRef: { name: regno-apps-progress, key: token, optional: true } }
           ports:
             - { name: http, containerPort: 3140 }
           readinessProbe:

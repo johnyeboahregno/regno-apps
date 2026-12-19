@@ -1,0 +1,189 @@
+{
+  "0": {
+    "summary": "Phase 0 (example)",
+    "items": [
+      {
+        "id": "0.1",
+        "title": "Example item 0.1"
+      },
+      {
+        "id": "0.2",
+        "title": "Example item 0.2"
+      },
+      {
+        "id": "0.3",
+        "title": "Example item 0.3"
+      }
+    ]
+  },
+  "1": {
+    "summary": "Phase 1 (example)",
+    "items": [
+      {
+        "id": "1.1",
+        "title": "Example item 1.1"
+      },
+      {
+        "id": "1.2",
+        "title": "Example item 1.2"
+      },
+      {
+        "id": "1.3",
+        "title": "Example item 1.3"
+      }
+    ]
+  },
+  "2": {
+    "summary": "Phase 2 (example)",
+    "items": [
+      {
+        "id": "2.1",
+        "title": "Example item 2.1"
+      },
+      {
+        "id": "2.2",
+        "title": "Example item 2.2"
+      },
+      {
+        "id": "2.3",
+        "title": "Example item 2.3"
+      }
+    ]
+  },
+  "3": {
+    "summary": "Phase 3 (example)",
+    "items": [
+      {
+        "id": "3.1",
+        "title": "Example item 3.1"
+      },
+      {
+        "id": "3.2",
+        "title": "Example item 3.2"
+      },
+      {
+        "id": "3.3",
+        "title": "Example item 3.3"
+      }
+    ]
+  },
+  "4": {
+    "summary": "Phase 4 (example)",
+    "items": [
+      {
+        "id": "4.1",
+        "title": "Example item 4.1"
+      },
+      {
+        "id": "4.2",
+        "title": "Example item 4.2"
+      },
+      {
+        "id": "4.3",
+        "title": "Example item 4.3"
+      }
+    ]
+  },
+  "5": {
+    "summary": "Phase 5 (example)",
+    "items": [
+      {
+        "id": "5.1",
+        "title": "Example item 5.1"
+      },
+      {
+        "id": "5.2",
+        "title": "Example item 5.2"
+      },
+      {
+        "id": "5.3",
+        "title": "Example item 5.3"
+      }
+    ]
+  },
+  "6": {
+    "summary": "Phase 6 (example)",
+    "items": [
+      {
+        "id": "6.1",
+        "title": "Example item 6.1"
+      },
+      {
+        "id": "6.2",
+        "title": "Example item 6.2"
+      },
+      {
+        "id": "6.3",
+        "title": "Example item 6.3"
+      }
+    ]
+  },
+  "7": {
+    "summary": "Phase 7 (example)",
+    "items": [
+      {
+        "id": "7.1",
+        "title": "Example item 7.1"
+      },
+      {
+        "id": "7.2",
+        "title": "Example item 7.2"
+      },
+      {
+        "id": "7.3",
+        "title": "Example item 7.3"
+      }
+    ]
+  },
+  "8": {
+    "summary": "Phase 8 (example)",
+    "items": [
+      {
+        "id": "8.1",
+        "title": "Example item 8.1"
+      },
+      {
+        "id": "8.2",
+        "title": "Example item 8.2"
+      },
+      {
+        "id": "8.3",
+        "title": "Example item 8.3"
+      }
+    ]
+  },
+  "9": {
+    "summary": "Phase 9 (example)",
+    "items": [
+      {
+        "id": "9.1",
+        "title": "Example item 9.1"
+      },
+      {
+        "id": "9.2",
+        "title": "Example item 9.2"
+      },
+      {
+        "id": "9.3",
+        "title": "Example item 9.3"
+      }
+    ]
+  },
+  "D": {
+    "summary": "Phase D (example)",
+    "items": [
+      {
+        "id": "D.1",
+        "title": "Example item D.1"
+      },
+      {
+        "id": "D.2",
+        "title": "Example item D.2"
+      },
+      {
+        "id": "D.3",
+        "title": "Example item D.3"
+      }
+    ]
+  }
+}

@@ -37,8 +37,12 @@ export function readSession(key: Buffer, value: string | undefined, now = Date.n
 /**
  * Reachable without a session: the health check, the holding page (shown while the app is down, and prerendered at build time),
  * the two sign-in steps, the signed-out page and Sign out itself. Each of these copes with missing sign-in settings on its own.
+ * Also the /anchor progress push endpoint, which is for a machine, not a person: it checks its own bearer token and answers 404
+ * when no token is configured (ADR 0006).
  */
-export const PUBLIC_PATHS = new Set(['/healthz', '/holding', '/login/regno', '/login/regno/callback', '/signed-out', '/logout']);
+export const PUBLIC_PATHS = new Set([
+  '/healthz', '/holding', '/login/regno', '/login/regno/callback', '/signed-out', '/logout', '/anchor/api/progress'
+]);
 
 /**
  * What a request gets. With a session, or on a public path: through. Without one, a page visit is sent to sign in, and
