@@ -51,6 +51,11 @@ jobs:
     env:
       # The App Directory snapshot names private repositories: it is made here, from a secret, and never committed.
       DIRECTORY_ORGS: ${{ secrets.DIRECTORY_ORGS }}
+    # Every step starts in the runner's own (empty) workspace, not where the last step cd'd: work in the server clone.
+    # Absolute, because working-directory does not expand ~ or $HOME; the root job reads the same path.
+    defaults:
+      run:
+        working-directory: /home/regno-agent/work/regno-apps
     steps:
       # No actions/checkout here: the server runner's user session has a seccomp filter that blocks unpacking it.
       - name: Update the code on the server

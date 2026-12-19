@@ -46,6 +46,14 @@ describe('.github/workflows/deploy.yml', () => {
     expect(runSteps(deploy)).toMatch(/git merge --ff-only origin\/master/);
   });
 
+  it('runs every deploy step in the server clone, not the runner\'s empty workspace', () => {
+    expect(deploy.defaults?.run?.['working-directory']).toBe('/home/regno-agent/work/regno-apps');
+    for (const step of deploy.steps) {
+      const dir = step['working-directory'];
+      if (dir !== undefined) expect(dir).toBe('/home/regno-agent/work/regno-apps');
+    }
+  });
+
   it('asks the root job for the deploy, and waits for its result', () => {
     const run = runSteps(deploy);
     expect(run).toMatch(/touch \$JOBS\/trigger\/apps-update/);
