@@ -75,8 +75,8 @@ jobs:
           fi
           node scripts/build-directory.mjs
           # /anchor's plan and progress are private snapshots kept in this clone, never committed (ADR 0006). The build uses
-          # them as they are; without them /anchor shows example rooms.
-          [ -f src/lib/anchor/plan.json ] || echo "::warning::No /anchor plan snapshot here: /anchor will show example rooms (scripts/build-anchor-plan.ts)."
+          # them as they are; without them /anchor shows an example plan.
+          [ -f src/lib/anchor/plan.json ] || echo "::warning::No /anchor plan snapshot here: /anchor will show an example plan (scripts/build-anchor-plan.ts)."
           npm run package
 
       - name: Ask the server to deploy

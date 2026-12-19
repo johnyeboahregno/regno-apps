@@ -1,6 +1,12 @@
 import { expect, request as playwrightRequest, test } from '@playwright/test';
 import { ORIGIN, PROGRESS_TOKEN, signIn } from './env.ts';
-import { LAYOUT } from '../../src/lib/anchor/plan.ts';
+import { existsSync, readFileSync } from 'node:fs';
+import { buildRooms, levelsOf } from '../../src/lib/anchor/plan.ts';
+
+// The plan this build carries: the local snapshot when there is one, else the committed example (anchor-data.ts does the same).
+const planFile = existsSync('src/lib/anchor/plan.json') ? 'src/lib/anchor/plan.json' : 'src/lib/anchor/plan.example.json';
+const ROOMS = buildRooms(JSON.parse(readFileSync(planFile, 'utf8')));
+const LEVELS = levelsOf(ROOMS);
 
 // The plan on this build may be the real (never committed) snapshot or the example: these tests hold for either (ADR 0006).
 
@@ -27,22 +33,40 @@ const push = async (body: unknown, token = PROGRESS_TOKEN) => {
 
 test('ANC-2/ANC-4 draws every room of the plan with its percentage and goes live', async ({ page }) => {
   await page.goto('/anchor');
-  await expect(page.getByTestId('room')).toHaveCount(LAYOUT.length);
+  await expect(page.getByTestId('room')).toHaveCount(ROOMS.length);
   await expect(page.getByTestId('overall')).toHaveText(/^\d+%$/);
-  await expect(page.locator('[data-room="blueprint"]')).not.toHaveAttribute('data-state', 'todo');
+  await expect(page.locator('[data-room="D"]')).not.toHaveAttribute('data-state', 'todo');
   await expect(page.getByTestId('live')).toHaveAttribute('data-state', 'live', { timeout: 15_000 });
-  await expect(page.getByTestId('roof')).toHaveAttribute('data-complete', 'false');
+  await expect(page.getByTestId('levels')).toHaveAttribute('data-complete', 'false');
 });
 
-test('the house shows scaffolding until the roof is on, tape on rooms in progress and a tick on finished ones', async ({ page }) => {
+test('ANC-13 phases sit on levels set by what they depend on, linked by lines, with no house names', async ({ page }) => {
   await page.goto('/anchor');
   await expect(page.getByTestId('live')).toHaveAttribute('data-state', 'live', { timeout: 15_000 });
-  await expect(page.getByTestId('chimney')).toBeVisible();
-  // Every test here leaves the roof unfinished (the plan is never pushed to 100%).
-  await expect(page.getByTestId('scaffold')).toBeVisible();
+  await expect(page.getByTestId('levels')).toHaveAttribute('data-levels', String(Math.max(...LEVELS.values()) + 1));
+  for (const r of ROOMS) await expect(page.locator(`[data-room="${r.id}"]`)).toHaveAttribute('data-level', String(LEVELS.get(r.id)));
+  await expect(page.getByTestId('link')).toHaveCount(ROOMS.reduce((n, r) => n + r.dependsOn.length, 0));
+  // A phase is drawn above every phase it depends on.
+  for (const r of ROOMS) {
+    const top = (await page.locator(`[data-room="${r.id}"]`).boundingBox())!.y;
+    for (const d of r.dependsOn) expect(top).toBeLessThan((await page.locator(`[data-room="${d}"]`).boundingBox())!.y);
+  }
+  await expect(page.locator('section.plan')).not.toContainText(/Kitchen|Garage|Hallway|Attic|Basement|roof/i);
   await expect(page.getByTestId('tape')).toHaveCount(await page.locator('[data-testid="room"][data-state="doing"]').count());
   await expect(page.getByTestId('tick')).toHaveCount(await page.locator('[data-testid="room"][data-state="done"]').count());
-  await expect(page.locator('[data-room="blueprint"] [data-testid="tape"], [data-room="blueprint"] [data-testid="tick"]')).toHaveCount(1);
+});
+
+test('ANC-13 choosing a phase shows what it builds on and what needs it, and the chips move between phases', async ({ page }) => {
+  await page.goto('/anchor');
+  const four = ROOMS.find((r) => r.id === '4')!;
+  await page.getByRole('button', { name: /^Phase 4:/ }).click();
+  for (const d of four.dependsOn) await expect(page.getByTestId('builds-on')).toContainText(`Phase ${d}`);
+  for (const r of ROOMS.filter((x) => x.dependsOn.includes('4'))) await expect(page.getByTestId('needed-by')).toContainText(`Phase ${r.id}`);
+  await expect(page.locator('[data-testid="link"][data-to="4"]').first()).toHaveClass(/\bon\b/);
+  await page.getByTestId('builds-on').getByRole('button', { name: `Phase ${four.dependsOn[0]}` }).click();
+  await expect(page.getByTestId('panel')).toContainText(`Phase ${four.dependsOn[0]}`);
+  await page.getByRole('button', { name: /^Phase D:/ }).click();
+  await expect(page.getByTestId('builds-on')).toContainText('starting point');
 });
 
 test('everything fits on one screen on desktop: the page itself never scrolls', async ({ page }, info) => {
@@ -60,23 +84,23 @@ test('everything fits on one screen on desktop: the page itself never scrolls', 
 
 test('ANC-8 choosing a room lists its items', async ({ page }) => {
   await page.goto('/anchor');
-  await page.getByRole('button', { name: /^Kitchen, Phase 4/ }).click();
-  await expect(page.getByTestId('panel')).toContainText('Kitchen');
+  await page.getByRole('button', { name: /^Phase 4:/ }).click();
+  await expect(page.getByTestId('panel')).toContainText('Phase 4');
   await expect(page.getByTestId('item').first()).toBeVisible();
   await expect(page.locator('[data-item^="4."]').first()).toBeVisible();
-  await page.getByRole('button', { name: /^Garage, Phase 6/ }).focus();
+  await page.getByRole('button', { name: /^Phase 6:/ }).focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('panel')).toContainText('Garage');
+  await expect(page.getByTestId('panel')).toContainText('Phase 6');
 });
 
 test('ANC-5/ANC-6 a pushed update shows up live, without a reload', async ({ page }) => {
   await page.goto('/anchor');
   await expect(page.getByTestId('live')).toHaveAttribute('data-state', 'live', { timeout: 15_000 });
-  const note = `Hallway item done ${Date.now()}`;
+  const note = `Phase 1 item done ${Date.now()}`;
   expect((await push({ updates: [{ id: '1.1', state: 'done' }], note })).status).toBe(200);
-  await expect(page.locator('[data-room="hallway"]')).not.toHaveAttribute('data-percent', '0');
+  await expect(page.locator('[data-room="1"]')).not.toHaveAttribute('data-percent', '0');
   await expect(page.getByTestId('feed')).toContainText(note);
-  await page.getByRole('button', { name: /^Hallway, Phase 1/ }).click();
+  await page.getByRole('button', { name: /^Phase 1:/ }).click();
   await expect(page.locator('[data-item="1.1"]')).toHaveAttribute('data-state', 'done');
 });
 

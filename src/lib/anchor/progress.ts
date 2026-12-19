@@ -1,4 +1,4 @@
-// Progress on the /anchor floor plan: item states, room and overall percentages, and how a pushed update is checked and applied.
+// Progress on /anchor: item states, phase and overall percentages, and how a pushed update is checked and applied.
 // Shared by the server (store, push endpoint) and the page. Pure functions only, and no plan data: the rooms and item IDs are
 // passed in, so nothing from the private snapshot is ever bundled into the page's JavaScript.
 import { ITEM_STATES, type ItemState, type Room } from './plan.ts';

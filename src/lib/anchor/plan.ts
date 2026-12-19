@@ -1,58 +1,80 @@
-// The /anchor floor plan (#28). This file is committed, and this repository is public, so it holds only the house: each room's
-// name, the phase it stands for and where it is drawn. What is in each phase (summary and items) comes from the private work
-// plan, as a snapshot that is never committed (src/lib/server/anchor-data.ts, ADR 0006). Rectangles are in the drawing's own
-// units (viewBox 0 0 1000 660).
+// The /anchor plan model (#28): the phases of the work plan as levels of the solution. This repository is public, so nothing here
+// names the plan's content: the phases, their goals, items and dependencies come from the private work plan as a snapshot that is
+// never committed (src/lib/server/anchor-data.ts, ADR 0006). A phase's level is set by what it depends on, never placed by hand.
 
 export type ItemState = 'todo' | 'doing' | 'done';
 export const ITEM_STATES: readonly ItemState[] = ['todo', 'doing', 'done'];
 
 export interface Item { id: string; title: string }
-export interface RoomLayout { id: string; name: string; phase: string; rect: { x: number; y: number; w: number; h: number } }
-export interface Room extends RoomLayout { summary: string; items: Item[] }
+/** One phase of the plan. `id` is the phase key (D, 0, 1, …); `dependsOn` lists the phase keys it builds on. */
+export interface Room { id: string; phase: string; summary: string; items: Item[]; dependsOn: string[] }
 
-/** One room per phase of the plan: phase D, then 0 to 9. The `phase` key is how the plan's sections are matched to rooms. */
-export const LAYOUT: RoomLayout[] = [
-  { id: 'blueprint', name: 'Blueprint', phase: 'D', rect: { x: 40, y: 200, w: 200, h: 150 } },
-  { id: 'control-room', name: 'Control room', phase: '5', rect: { x: 240, y: 200, w: 200, h: 150 } },
-  { id: 'living-room', name: 'Living room', phase: '3', rect: { x: 440, y: 200, w: 320, h: 150 } },
-  { id: 'kitchen', name: 'Kitchen', phase: '4', rect: { x: 40, y: 350, w: 260, h: 160 } },
-  { id: 'hallway', name: 'Hallway', phase: '1', rect: { x: 300, y: 350, w: 120, h: 160 } },
-  { id: 'plumbing', name: 'Plumbing', phase: '2', rect: { x: 420, y: 350, w: 150, h: 160 } },
-  { id: 'garage', name: 'Garage', phase: '6', rect: { x: 570, y: 350, w: 190, h: 160 } },
-  { id: 'attic', name: 'Attic', phase: '9', rect: { x: 170, y: 140, w: 460, h: 60 } },
-  { id: 'foundations', name: 'Foundations', phase: '0', rect: { x: 30, y: 510, w: 740, h: 40 } },
-  { id: 'basement', name: 'Basement', phase: '8', rect: { x: 40, y: 570, w: 720, h: 70 } },
-  { id: 'factory-wing', name: 'Factory wing', phase: '7', rect: { x: 830, y: 290, w: 140, h: 220 } }
-];
-
-/** The plan snapshot's shape: per phase key, a summary and the items with their plan IDs. */
-export type PlanData = Record<string, { summary: string; items: Item[] }>;
+/** The plan snapshot's shape: per phase key, a summary (the phase's goal), the items with their plan IDs, and its dependencies. */
+export type PlanData = Record<string, { summary: string; items: Item[]; dependsOn?: string[] }>;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /**
- * Checks a plan snapshot and lays it into the house. Throws on the first problem, so a bad snapshot fails the tests and the build
- * instead of drawing a broken plan. Every phase in the layout must be present with at least one item; item IDs are unique.
+ * Checks a plan snapshot and turns it into phases. Throws on the first problem, so a bad snapshot fails the tests and the build
+ * instead of drawing a broken plan: every phase needs a summary and at least one item, item IDs are unique, and dependencies
+ * must name phases of the plan without going round in a circle.
  */
-export function buildRooms(raw: unknown, layout: RoomLayout[] = LAYOUT): Room[] {
+export function buildRooms(raw: unknown): Room[] {
   if (!isObject(raw)) throw new Error('The plan must be an object keyed by phase');
+  const keys = Object.keys(raw);
+  if (keys.length === 0) throw new Error('The plan has no phases');
   const seen = new Set<string>();
-  return layout.map((room) => {
-    const phase = raw[room.phase];
-    if (!isObject(phase)) throw new Error(`Phase ${room.phase} is missing from the plan`);
+  const rooms = keys.map((key): Room => {
+    const phase = raw[key];
+    if (!isObject(phase)) throw new Error(`Phase ${key} is missing from the plan`);
     if (typeof phase.summary !== 'string' || !Array.isArray(phase.items) || phase.items.length === 0) {
-      throw new Error(`Phase ${room.phase} needs a summary and at least one item`);
+      throw new Error(`Phase ${key} needs a summary and at least one item`);
     }
     const items = phase.items.map((it: unknown) => {
       if (!isObject(it) || typeof it.id !== 'string' || !it.id || typeof it.title !== 'string' || !it.title) {
-        throw new Error(`Phase ${room.phase} has an item without an id or title`);
+        throw new Error(`Phase ${key} has an item without an id or title`);
       }
       if (seen.has(it.id)) throw new Error(`Item ${it.id} appears twice`);
       seen.add(it.id);
       return { id: it.id, title: it.title };
     });
-    return { ...room, summary: phase.summary, items };
+    const deps = phase.dependsOn ?? [];
+    if (!Array.isArray(deps) || deps.some((d) => typeof d !== 'string')) throw new Error(`Phase ${key}: dependsOn must list phase keys`);
+    for (const d of deps) {
+      if (!(d in raw)) throw new Error(`Phase ${key} depends on phase ${d}, which is not in the plan`);
+      if (d === key) throw new Error(`Phase ${key} depends on itself`);
+    }
+    return { id: key, phase: key, summary: phase.summary, items, dependsOn: [...new Set(deps as string[])] };
   });
+  levelsOf(rooms); // throws on a circle
+  return rooms;
 }
+
+/**
+ * Each phase's level: 0 when it depends on nothing, otherwise one above the highest phase it depends on, so everything a phase
+ * builds on is drawn below it. Throws when the dependencies go round in a circle.
+ */
+export function levelsOf(rooms: Pick<Room, 'id' | 'dependsOn'>[]): Map<string, number> {
+  const byId = new Map(rooms.map((r) => [r.id, r]));
+  const level = new Map<string, number>();
+  const visiting = new Set<string>();
+  const visit = (id: string): number => {
+    const known = level.get(id);
+    if (known !== undefined) return known;
+    if (visiting.has(id)) throw new Error(`The plan's dependencies go round in a circle through phase ${id}`);
+    visiting.add(id);
+    const deps = byId.get(id)?.dependsOn ?? [];
+    const l = deps.length ? 1 + Math.max(...deps.map(visit)) : 0;
+    visiting.delete(id);
+    level.set(id, l);
+    return l;
+  };
+  for (const r of rooms) visit(r.id);
+  return level;
+}
+
+/** The phases that build directly on `id`. */
+export const dependentsOf = (rooms: Pick<Room, 'id' | 'dependsOn'>[], id: string): string[] =>
+  rooms.filter((r) => r.dependsOn.includes(id)).map((r) => r.id);
 
 export const itemIds = (rooms: Room[]): ReadonlySet<string> => new Set(rooms.flatMap((r) => r.items.map((i) => i.id)));

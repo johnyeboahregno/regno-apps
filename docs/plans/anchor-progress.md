@@ -1,29 +1,31 @@
-# Plan: /anchor, the Anchor platform build as a floor plan
+# Plan: /anchor, the Anchor platform build as levels of the solution
 
 - Ticket: #28
 - Branch: `feature/28-anchor-progress`
 - Decision: [ADR 0006](../adr/0006-anchor-progress-tracker.md)
 
 ## Goal
-A page at `apps.regno.ai/anchor` showing the build of the Anchor platform as a house. Each room is a phase of the work plan and
-fills in as that phase's items are done, with a percentage per room and overall. The roof goes on at 100%. It updates live while
-the work happens.
+A page at `apps.regno.ai/anchor` showing the build of the Anchor platform as levels of the solution. Each block is a phase of the
+work plan, filling as that phase's items are done, with a percentage per phase and overall. A phase's level comes from what it
+depends on, and lines show what builds on what. It updates live while the work happens. (Until 2026-12-19 it was drawn as a house
+with named rooms; the owner asked for levels and relationships instead, ANC-13.)
 
 ## Requirements
 | ID | Requirement |
 |---|---|
 | ANC-1 | `/anchor` and `/anchor/events` need Sign in with Regno (a page visit is sent to sign in; other requests get 401). |
-| ANC-2 | One room per phase (D, 0–9), and the factory wing beside the house. Phases and items come from the private plan snapshot; the committed example is used when there is none. |
+| ANC-2 | One block per phase of the plan. Phases, their goals, items and dependencies come from the private plan snapshot; the committed example is used when there is none. |
 | ANC-3 | Item states `todo`, `doing`, `done`. Room % = (done + ½ doing) / items, never shown as 100 until all are done. Overall % is weighted by items. |
-| ANC-4 | Rooms fill to their % (from the floor up; wide strips from the left), coloured by state. The roof is drawn in when every room is complete. |
+| ANC-4 | Blocks fill to their % from the bottom up, coloured by state. "Every level complete" shows when everything is done. |
 | ANC-5 | `GET /anchor/events`: Server-Sent Events, a `progress` event with the whole snapshot at once and on every change, a ping every 15 s. |
 | ANC-6 | `POST /anchor/api/progress` with `Authorization: Bearer <token>` (Secret `regno-apps-progress`). 404 with no token configured, 401 for a wrong one, 400 for unknown items or states, 415 for non-JSON, 413 over 64 KiB. |
 | ANC-7 | `scripts/anchor-progress.ts` records progress in the local snapshot and pushes it when `ANCHOR_PROGRESS_TOKEN` is set. |
-| ANC-8 | Choosing a room (click, or Enter / Space) lists its items with their state; a feed shows the latest notes. |
+| ANC-8 | Choosing a phase (click, or Enter / Space) lists its items with their state; a feed shows the latest notes. |
 | ANC-9 | Regno theme tokens only, dark and light; works on phone and desktop. |
 | ANC-10 | The plan and progress are never committed, and never in the page's JavaScript (ADR 0006). |
-| ANC-11 | The house reads at a glance: a blueprint grid above the ground and hatched earth below it; scaffolding and an unfinished chimney until 100%, then a finished roof and chimney smoke; rooms in progress get moving construction tape, a glowing fill line and pulsing walls; finished rooms get a tick. Fill geometry is in `src/lib/anchor/draw.ts`. Animations stop under `prefers-reduced-motion`. |
-| ANC-12 | On desktop and tablet (at least 901 × 560) everything fits on one screen and the page never scrolls: the house scales to the space left, and the room's items and the feed scroll inside their own boxes if they are long. Phones stack the panels and scroll. |
+| ANC-11 | Reads at a glance: a blueprint grid; phases in progress get moving construction tape, a glowing fill line and pulsing borders; finished phases get a tick. Animations stop under `prefers-reduced-motion`. |
+| ANC-12 | On desktop and tablet (at least 901 × 560) everything fits on one screen and the page never scrolls: the drawing scales to the space left, and the phase's items and the feed scroll inside their own boxes if they are long. Phones stack the panels and scroll. |
+| ANC-13 | No house or room names. Each phase is labelled with its key and goal and sits on a level set by its dependencies: level 0 when it depends on nothing, otherwise one above the highest phase it depends on (`levelsOf` in `plan.ts`). The dependencies are the plan's "Depends on" column (only phase keys count, so "2 (hub)" is phase 2). Within a level, phases are ordered by where their dependencies sit (`layoutLevels` in `draw.ts`). A line runs from each phase up to every phase that needs it, green once the lower phase is complete. Choosing a phase highlights its links and lists "Builds on" and "Needed by", whose chips move to that phase. Unknown dependencies and circles fail the build. |
 
 ## Work
 1. Layout, plan snapshot builder and Markdown reader, progress logic: unit tests first.
