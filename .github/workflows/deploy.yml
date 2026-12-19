@@ -1,0 +1,95 @@
+# Every push and pull request: check the code on GitHub's runner. A push to master then deploys apps.regno.ai from this server's
+# runner (labels self-hosted, linux, apps), as regno-agent, the same way regno-lists is deployed (#24, docs/deploy.md).
+#
+# The deploy does not run the Kubernetes setup: that changes only with deploy/deploy.sh (root). It updates the code and the
+# holding page, through the root job apps-update (/usr/local/sbin/regno-job-apps-update), and waits for the result.
+name: deploy
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apps-deploy
+  cancel-in-progress: false   # never interrupt a deploy that is already running
+
+jobs:
+  check:
+    # GitHub's runner: nothing here needs this server.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Unit tests
+        run: npm test
+      - name: Type check
+        run: npm run check
+      - name: Build
+        run: npm run build
+      - name: Browser tests
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+
+  deploy:
+    needs: check
+    # Only a push to master deploys: never a pull request, never a fork.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: [self-hosted, linux, apps]
+    timeout-minutes: 20
+    env:
+      # The App Directory snapshot names private repositories: it is made here, from a secret, and never committed.
+      DIRECTORY_ORGS: ${{ secrets.DIRECTORY_ORGS }}
+    steps:
+      # No actions/checkout here: the server runner's user session has a seccomp filter that blocks unpacking it.
+      - name: Update the code on the server
+        run: |
+          cd "$HOME/work/regno-apps"
+          git fetch --quiet origin master
+          git merge --ff-only origin/master
+          echo "now at $(git rev-parse --short HEAD)"
+
+      - name: Install and package
+        run: |
+          set -euo pipefail
+          npm ci
+          if [ -z "$DIRECTORY_ORGS" ]; then
+            echo "The DIRECTORY_ORGS secret is missing. Set it in the repository's secrets, or the directory would ship empty." >&2
+            exit 1
+          fi
+          node scripts/build-directory.mjs
+          npm run package
+
+      - name: Ask the server to deploy
+        run: |
+          JOBS=/var/lib/regno-jobs
+          before=$(cat $JOBS/status/apps-update.result 2>/dev/null || true)
+          touch $JOBS/trigger/apps-update
+          for i in $(seq 1 150); do
+            r=$(cat $JOBS/status/apps-update.result 2>/dev/null || true)
+            if [ "$r" != "$before" ] && [ "${r%% *}" != running ]; then break; fi
+            sleep 2
+          done
+          echo "deploy result: $r"
+          echo "--- deploy log:"; tail -n 25 $JOBS/status/apps-update.log || true
+          case "$r" in "success exit=0"*) ;; *) echo "deploy did not succeed"; exit 1;; esac
+
+      - name: Check the live site
+        run: |
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 https://apps.regno.ai/healthz || true)
+            [ "$code" = 200 ] && { echo "apps.regno.ai is up"; exit 0; }
+            sleep 5
+          done
+          echo "apps.regno.ai did not answer (last status $code)"; exit 1
