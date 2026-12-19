@@ -10,7 +10,8 @@ describe('apps.json', () => {
     const hosts = parseApps(raw).map((a) => new URL(a.url).host).sort();
     expect(hosts).toEqual([
       // This server (k3s)
-      'code.regno.ai', 'dev.regno.ai', 'familychat.regno.ai', 'iq.regno.ai', 'john.regno.ai', 'lex.regno.ai', 'list.regno.ai',
+      'apps.regno.ai', 'code.regno.ai', 'dev.regno.ai', 'familychat.regno.ai', 'iq.regno.ai', 'john.regno.ai', 'lex.regno.ai',
+      'list.regno.ai',
       'mothership.regno.ai',
       // The Courtly VPS (Docker Compose behind Courtly's Caddy)
       'ash.regno.ai', 'john.okyema.work', 'kova.regno.ai', 'lifeline.regno.ai', 'ofie.regno.ai', 'play.courtly.win', 'uni.sika.digital'

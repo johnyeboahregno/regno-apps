@@ -17,6 +17,14 @@ test.afterEach(() => {
   expect(errors).toEqual([]);
 });
 
+test('the main page has an Anchor button that opens /anchor in a new tab', async ({ page }) => {
+  await page.goto('/');
+  const anchor = page.locator('a.card').filter({ has: page.getByRole('heading', { name: 'Anchor', exact: true }) });
+  await expect(anchor).toHaveCount(1);
+  await expect(anchor).toHaveAttribute('href', 'https://apps.regno.ai/anchor');
+  await expect(anchor).toHaveAttribute('target', '_blank');
+});
+
 test('lists every app as a card that opens its link in a new tab', async ({ page }) => {
   const cards = page.locator('a.card');
   await expect(cards).toHaveCount(raw.length);
