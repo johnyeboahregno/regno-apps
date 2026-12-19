@@ -22,6 +22,8 @@ the work happens.
 | ANC-8 | Choosing a room (click, or Enter / Space) lists its items with their state; a feed shows the latest notes. |
 | ANC-9 | Regno theme tokens only, dark and light; works on phone and desktop. |
 | ANC-10 | The plan and progress are never committed, and never in the page's JavaScript (ADR 0006). |
+| ANC-11 | The house reads at a glance: a blueprint grid above the ground and hatched earth below it; scaffolding and an unfinished chimney until 100%, then a finished roof and chimney smoke; rooms in progress get moving construction tape, a glowing fill line and pulsing walls; finished rooms get a tick. Fill geometry is in `src/lib/anchor/draw.ts`. Animations stop under `prefers-reduced-motion`. |
+| ANC-12 | On desktop and tablet (at least 901 × 560) everything fits on one screen and the page never scrolls: the house scales to the space left, and the room's items and the feed scroll inside their own boxes if they are long. Phones stack the panels and scroll. |
 
 ## Work
 1. Layout, plan snapshot builder and Markdown reader, progress logic: unit tests first.
