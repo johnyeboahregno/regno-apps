@@ -34,6 +34,30 @@ test('ANC-2/ANC-4 draws every room of the plan with its percentage and goes live
   await expect(page.getByTestId('roof')).toHaveAttribute('data-complete', 'false');
 });
 
+test('the house shows scaffolding until the roof is on, tape on rooms in progress and a tick on finished ones', async ({ page }) => {
+  await page.goto('/anchor');
+  await expect(page.getByTestId('live')).toHaveAttribute('data-state', 'live', { timeout: 15_000 });
+  await expect(page.getByTestId('chimney')).toBeVisible();
+  // Every test here leaves the roof unfinished (the plan is never pushed to 100%).
+  await expect(page.getByTestId('scaffold')).toBeVisible();
+  await expect(page.getByTestId('tape')).toHaveCount(await page.locator('[data-testid="room"][data-state="doing"]').count());
+  await expect(page.getByTestId('tick')).toHaveCount(await page.locator('[data-testid="room"][data-state="done"]').count());
+  await expect(page.locator('[data-room="blueprint"] [data-testid="tape"], [data-room="blueprint"] [data-testid="tick"]')).toHaveCount(1);
+});
+
+test('everything fits on one screen on desktop: the page itself never scrolls', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'phones stack the panels and scroll');
+  for (const [width, height] of [[1024, 640], [1280, 720], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/anchor');
+    await expect(page.getByTestId('room').first()).toBeVisible();
+    const size = await page.evaluate(() => ({ h: document.documentElement.scrollHeight, w: document.documentElement.scrollWidth }));
+    expect(size, `${width}x${height}`).toEqual({ h: height, w: width });
+    await expect(page.getByTestId('panel')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.legend')).toBeInViewport({ ratio: 1 });
+  }
+});
+
 test('ANC-8 choosing a room lists its items', async ({ page }) => {
   await page.goto('/anchor');
   await page.getByRole('button', { name: /^Kitchen, Phase 4/ }).click();
