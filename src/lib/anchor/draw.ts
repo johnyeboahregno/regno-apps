@@ -23,9 +23,9 @@ export const WIDTH = 1000;
 const GUTTER = 64; // level labels on the left
 const PAD = 16;
 const GAP = 22;
-const BAND = 84;
-const NODE_H = 62;
-const MAX_W = 250;
+export const BAND = 84;
+export const NODE_H = 66;
+const MAX_W = 272;
 
 /**
  * Lays the phases out by level. Within a level, phases are ordered by where the phases they depend on sit (the average of their
