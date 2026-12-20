@@ -27,7 +27,7 @@ Architecture: [ADR 0001](../adr/0001-mothership-sso.md).
 
 ## Phase 3c: Every running app, and a tidier layout (`feat/tidy-layout-all-apps`)
 - `apps.json` lists every Regno app on this server that has a page to open, found from the k3s ingresses on 2026-12-15:
-  Architect (john.regno.ai), Christmas List, Dev (dev.regno.ai), Family Chat, Mothership, Project Lex (lex.regno.ai),
+  Agents (john.regno.ai/agents, added 2026-12-19), Architect (john.regno.ai), Christmas List, Dev (dev.regno.ai), Family Chat, Mothership, Project Lex (lex.regno.ai),
   RegnoIQ (iq.regno.ai), Web CLI and Anchor (apps.regno.ai/anchor, the Anchor build page, added 2026-12-19). Left out on purpose: mcp.regno.ai, simagent.regno.ai and tenders.regno.ai (services that
   answer 404 at `/`, no page to open) and darren.regno.ai (another person's Architect). `tests/unit/apps.test.ts` pins the list.
 - Layout: the header is one row on desktop (logo, title, search, Dashboard, theme) and two rows on phones (search on the

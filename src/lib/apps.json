@@ -1,5 +1,6 @@
 [
   {"name": "Anchor", "icon": "⚓", "url": "https://apps.regno.ai/anchor", "summary": "Live progress of the Anchor platform build, by level of the solution."},
+  {"name": "Agents", "icon": "🤖", "url": "https://john.regno.ai/agents", "summary": "Your Architect's agents, on john.regno.ai."},
   {"name": "Architect", "icon": "/icons/apps/architect.png", "url": "https://john.regno.ai", "summary": "Your Architect: devices, customers, knowledge and agents."},
   {"name": "ASH", "icon": "/icons/apps/ash.png", "url": "https://ash.regno.ai", "summary": "Agentic Software House: custom software, apps and automation, built faster."},
   {"name": "Christmas List", "icon": "🎄", "url": "https://list.regno.ai", "summary": "Shared Christmas list with links, prices and photos."},
