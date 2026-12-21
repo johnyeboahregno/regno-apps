@@ -132,3 +132,11 @@ test('ANC-5 the event stream is text/event-stream starting with a progress event
   expect(first.type).toMatch(/^text\/event-stream/);
   expect(first.text).toMatch(/^event: progress\ndata: \{"rev":/);
 });
+
+test('the header has no background, only a bottom border', async ({ page }) => {
+  await page.goto('/anchor');
+  const header = page.locator('header').first();
+  await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(header).toHaveCSS('border-bottom-style', 'solid');
+  await expect(header).toHaveCSS('border-bottom-width', '1px');
+});
