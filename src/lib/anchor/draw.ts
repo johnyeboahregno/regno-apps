@@ -66,16 +66,50 @@ export function layoutLevels(rooms: Pick<Room, 'id' | 'dependsOn'>[]): Layout {
     const to = rect.get(r.id)!;
     for (const dep of r.dependsOn) {
       const from = rect.get(dep)!;
-      // Straight and angled only: from the top of the phase built on to the bottom of the phase that needs it. A line that
-      // would run exactly straight up is nudged sideways, so it still reads as angled.
-      const x1 = from.x + from.w / 2, y1 = from.y;
-      const direct = to.x + to.w / 2;
-      const x2 = Math.abs(direct - x1) < 6 ? direct + 14 : direct;
-      const y2 = to.y + to.h;
-      edges.push({ from: dep, to: r.id, d: `M${x1} ${y1}L${x2} ${y2}` });
+      const others = [...rect].filter(([id]) => id !== dep && id !== r.id).map(([, box]) => box);
+      const [x1, x2] = clearSpan(from, to, others);
+      edges.push({ from: dep, to: r.id, d: `M${x1} ${from.y}L${x2} ${to.y + to.h}` });
     }
   }
   return { width: WIDTH, height, levels, level, rect, bandY, edges };
+}
+
+/** Where a line may leave the top of a phase or land on the bottom of the phase that needs it: centre first, then outwards. */
+const ATTACH = [0.5, 0.3, 0.7, 0.15, 0.85];
+
+/**
+ * Chooses where the straight line from `from` (top edge) to `to` (bottom edge) starts and ends, so that it runs clear of every
+ * other phase. It stays one straight segment; only its end points move along the edges. When no pair is clear, the pair that
+ * crosses least is used. A line that would be exactly vertical is nudged, so it always reads as angled.
+ */
+export function clearSpan(from: Rect, to: Rect, others: Rect[]): [number, number] {
+  let best: { x1: number; x2: number; hits: number } | null = null;
+  for (const a of ATTACH) {
+    for (const b of ATTACH) {
+      const x1 = from.x + from.w * a;
+      let x2 = to.x + to.w * b;
+      if (Math.abs(x2 - x1) < 6) x2 = x1 + (x2 >= x1 ? 14 : -14);
+      const hits = others.filter((box) => segmentHits(x1, from.y, x2, to.y + to.h, box)).length;
+      if (!best || hits < best.hits) best = { x1, x2, hits };
+      if (hits === 0) return [x1, x2];
+    }
+  }
+  return [best!.x1, best!.x2];
+}
+
+/** True when the segment crosses the box (Liang–Barsky clipping), with a small margin around the box. */
+export function segmentHits(x1: number, y1: number, x2: number, y2: number, box: Rect, pad = 4): boolean {
+  const xmin = box.x - pad, xmax = box.x + box.w + pad, ymin = box.y - pad, ymax = box.y + box.h + pad;
+  const dx = x2 - x1, dy = y2 - y1;
+  let t0 = 0, t1 = 1;
+  const clip = (p: number, q: number): boolean => {
+    if (p === 0) return q >= 0;
+    const t = q / p;
+    if (p < 0) { if (t > t1) return false; if (t > t0) t0 = t; }
+    else { if (t < t0) return false; if (t < t1) t1 = t; }
+    return true;
+  };
+  return clip(-dx, x1 - xmin) && clip(dx, xmax - x1) && clip(-dy, y1 - ymin) && clip(dy, ymax - y1) && t0 <= t1;
 }
 
 const clamp = (pct: number) => Math.min(100, Math.max(0, pct));
