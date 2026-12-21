@@ -24,7 +24,9 @@ const GUTTER = 64; // level labels on the left
 const PAD = 20;
 const GAP = 48;
 export const BAND = 124;
-export const NODE_H = 76;
+export const NODE_H = 88;
+/** The coloured header bar across the top of a phase card. */
+export const HEAD_H = 30;
 const MAX_W = 240;
 
 /**
@@ -114,10 +116,10 @@ export function segmentHits(x1: number, y1: number, x2: number, y2: number, box:
 
 const clamp = (pct: number) => Math.min(100, Math.max(0, pct));
 
-/** The progress bar along the bottom of a phase: inset from the card's edges, as long as the phase is done. */
+/** The progress meter along the bottom of a card: inset from its edges, as long as the phase is done. */
 export function barRect(r: Rect, pct: number): Rect {
-  const inset = 14;
-  return { x: r.x + inset, y: r.y + r.h - 6, w: ((r.w - 2 * inset) * clamp(pct)) / 100, h: 4 };
+  const inset = 12;
+  return { x: r.x + inset, y: r.y + r.h - 12, w: ((r.w - 2 * inset) * clamp(pct)) / 100, h: 5 };
 }
 
 /** Breaks `text` into at most `maxLines` lines of at most `maxChars`, ending with … when it does not all fit. */

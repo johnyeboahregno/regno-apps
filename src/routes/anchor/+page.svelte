@@ -4,7 +4,7 @@
   import SignOut from '#lib/SignOut.svelte';
   import { dependentsOf, type ItemState, type Room } from '#lib/anchor/plan.ts';
   import { isComplete, overallPercent, roomPercent, roomState, stateOf, type Snapshot } from '#lib/anchor/progress.ts';
-  import { BAND, barRect, layoutLevels, wrapText } from '#lib/anchor/draw.ts';
+  import { BAND, barRect, HEAD_H, layoutLevels, wrapText } from '#lib/anchor/draw.ts';
 
   let { data } = $props();
   let theme = $state<Theme>('dark');
@@ -120,7 +120,7 @@
           {@const pct = roomPercent(room, snapshot.states)}
           {@const state = roomState(room, snapshot.states)}
           {@const bar = barRect(r, pct)}
-          {@const lines = wrapText(titleOf(room), Math.max(10, Math.floor((r.w - 28) / 8)), 2)}
+          {@const lines = wrapText(titleOf(room), Math.max(10, Math.floor((r.w - 24) / 8)), 2)}
           <g
             class="room"
             class:selected={room.id === selected.id}
@@ -138,21 +138,26 @@
             onkeydown={(e) => keyOpen(e, room.id)}
           >
             <title>Phase {room.phase}: {titleOf(room)}</title>
-            <rect class="card {state}" x={r.x} y={r.y} width={r.w} height={r.h} rx="10" />
-            <text class="key" x={r.x + 14} y={r.y + 22}>Phase {room.phase}</text>
-            {#each lines as line, i (i)}
-              <text class="name" x={r.x + 14} y={r.y + 40 + i * 16}>{line}</text>
-            {/each}
-            <rect class="track" x={r.x + 14} y={r.y + r.h - 6} width={r.w - 28} height="4" rx="2" />
-            <rect class="bar {state}" x={bar.x} y={bar.y} width={bar.w} height={bar.h} rx="2" />
+            <clipPath id="anc-card-{room.id}"><rect x={r.x} y={r.y} width={r.w} height={r.h} rx="12" /></clipPath>
+            <g clip-path="url(#anc-card-{room.id})">
+              <rect class="card" x={r.x} y={r.y} width={r.w} height={r.h} />
+              <rect class="head {state}" x={r.x} y={r.y} width={r.w} height={HEAD_H} />
+            </g>
+            <rect class="frame {state}" x={r.x} y={r.y} width={r.w} height={r.h} rx="12" />
+            <text class="key" x={r.x + 12} y={r.y + 20}>PHASE {room.phase}</text>
             {#if state === 'done'}
               <g class="tick" data-testid="tick">
-                <circle cx={r.x + r.w - 18} cy={r.y + 18} r="8" />
-                <path d="M{r.x + r.w - 21.5} {r.y + 18}l2.4 2.6 4.8-5.2" />
+                <circle cx={r.x + r.w - 15} cy={r.y + HEAD_H / 2} r="7.5" />
+                <path d="M{r.x + r.w - 18.5} {r.y + HEAD_H / 2}l2.3 2.5 4.6-5" />
               </g>
             {:else}
-              <text class="pct" x={r.x + r.w - 14} y={r.y + 22} text-anchor="end">{pct}%</text>
+              <text class="pct" x={r.x + r.w - 12} y={r.y + 20} text-anchor="end">{pct}%</text>
             {/if}
+            {#each lines as line, i (i)}
+              <text class="name" x={r.x + 12} y={r.y + HEAD_H + 19 + i * 16}>{line}</text>
+            {/each}
+            <rect class="meter-track" x={r.x + 12} y={r.y + r.h - 12} width={r.w - 24} height="5" rx="2.5" />
+            <rect class="meter {state}" x={bar.x} y={bar.y} width={bar.w} height={bar.h} rx="2.5" />
             {#if room.id === selected.id}
               <rect class="selection" x={r.x - 3} y={r.y - 3} width={r.w + 6} height={r.h + 6} rx="13" />
             {/if}
@@ -273,31 +278,35 @@
   .plan { padding: 12px; }
   svg { width: 100%; height: auto; display: block; }
 
-  /* Levels: plain bands, cards and lines */
+  /* Levels: mind-map cards with a coloured header, and straight lines */
   .band-line { stroke: var(--line-soft); stroke-width: 1; stroke-dasharray: 4 6; }
   .level { fill: var(--ink-faint); font: 600 12px var(--body); }
   .done-note { fill: var(--good); font: 700 13px var(--body); letter-spacing: 0.08em; text-transform: uppercase; }
-  .trace { fill: none; stroke: var(--ink-faint); stroke-width: 1.5; stroke-opacity: 0.6; }
-  .trace.done { stroke: var(--good); stroke-opacity: 0.8; }
-  .trace.on { stroke: var(--signal-2); stroke-opacity: 1; stroke-width: 2.2; }
+  .trace { fill: none; stroke: var(--ink-faint); stroke-width: 2; stroke-opacity: 0.6; }
+  .trace.done { stroke: var(--good); stroke-opacity: 0.85; }
+  .trace.on { stroke: var(--signal-2); stroke-opacity: 1; stroke-width: 2.6; }
   .arrow { fill: context-stroke; }
 
   .room { cursor: pointer; outline: none; transition: opacity 0.2s ease; }
   .room.dim { opacity: 0.4; }
   .room:hover, .room:focus-visible { opacity: 1; }
-  .card { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
-  .card.doing { stroke: var(--signal); }
-  .card.done { stroke: var(--good); }
-  .room:hover .card, .room:focus-visible .card { stroke: var(--signal-2); }
-  .key { fill: var(--ink-faint); font: 700 11px var(--mono); letter-spacing: 0.04em; }
+  .card { fill: var(--panel); }
+  .head.todo { fill: var(--ink-faint); }
+  .head.doing { fill: var(--signal); }
+  .head.done { fill: var(--good); }
+  .frame { fill: none; stroke: var(--line); stroke-width: 1.5; }
+  .frame.doing { stroke: var(--signal); }
+  .frame.done { stroke: var(--good); }
+  .room:hover .frame, .room:focus-visible .frame { stroke: var(--signal-2); }
+  .key { fill: var(--on-signal); font: 700 11px var(--mono); letter-spacing: 0.06em; pointer-events: none; }
   .name { fill: var(--ink); font: 600 13px var(--display); pointer-events: none; }
-  .pct { fill: var(--ink-dim); font: 700 12px var(--mono); pointer-events: none; }
-  .track { fill: var(--bg-alt); }
-  .bar { fill: var(--ink-faint); }
-  .bar.doing { fill: var(--signal); }
-  .bar.done { fill: var(--good); }
-  .tick circle { fill: var(--good); }
-  .tick path { fill: none; stroke: var(--bg); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .pct { fill: var(--on-signal); font: 700 12px var(--mono); pointer-events: none; }
+  .meter-track { fill: var(--bg-alt); }
+  .meter { fill: var(--ink-faint); }
+  .meter.doing { fill: var(--signal); }
+  .meter.done { fill: var(--good); }
+  .tick circle { fill: var(--on-signal); }
+  .tick path { fill: none; stroke: var(--good); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .tick { pointer-events: none; }
   .selection { fill: none; stroke: var(--signal-2); stroke-width: 2; pointer-events: none; }
 
