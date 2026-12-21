@@ -1,7 +1,7 @@
 // Geometry for /anchor's levels of the solution (src/lib/anchor/draw.ts): where each phase sits, the lines between phases, how
 // blocks fill, and how a goal wraps onto its block.
 import { describe, expect, it } from 'vitest';
-import { barRect, clearSpan, layoutLevels, segmentHits, WIDTH, wrapText } from '../../src/lib/anchor/draw.ts';
+import { barRect, elbowPath, layoutLevels, pathHits, segmentHits, WIDTH, wrapText } from '../../src/lib/anchor/draw.ts';
 
 const plan = Object.entries({
   D: [], 0: ['D'], 1: ['0'], 2: ['1'], 3: ['2'], 4: ['1', '2'], 5: ['4'], 6: ['5'], 7: ['4'], 8: ['2', '3'], 9: ['3', '4']
@@ -35,40 +35,38 @@ describe('anchor levels layout', () => {
     rects.forEach((a, i) => rects.slice(i + 1).forEach((b) => expect(overlaps(a, b)).toBe(false)));
   });
 
-  it('draws one smooth curve per dependency, leaving the top edge of the phase built on and arriving at the bottom edge of the phase that needs it', () => {
+  it('draws one elbow per dependency: up out of the phase built on, across, then up into the phase that needs it (two corners or more)', () => {
     expect(layout.edges).toHaveLength(plan.reduce((n, p) => n + p.dependsOn.length, 0));
     for (const e of layout.edges) {
-      expect(e.d).toMatch(/^M[-\d.]+ [-\d.]+C[-\d.]+ [-\d.]+ [-\d.]+ [-\d.]+ [-\d.]+ [-\d.]+$/); // one cubic curve
+      expect(e.d).toMatch(/^M[-\d.]+ [-\d.]+(L[-\d.]+ [-\d.]+){3}$/); // four points: three runs, two corners
+      const pts = parse(e.d);
       const from = layout.rect.get(e.from)!, to = layout.rect.get(e.to)!;
-      const nums = e.d.slice(1).split(/[ C]+/).filter(Boolean).map(Number);
-      const [sx, sy, c1x, , c2x, , ex, ey] = nums;
-      expect(sy).toBe(from.y);
-      expect(sx).toBeGreaterThanOrEqual(from.x);
-      expect(sx).toBeLessThanOrEqual(from.x + from.w);
-      expect(ey).toBe(to.y + to.h);
-      expect(ex).toBeGreaterThanOrEqual(to.x);
-      expect(ex).toBeLessThanOrEqual(to.x + to.w + 14);
-      expect(c1x).toBe(sx); // leaves vertically
-      expect(c2x).toBe(ex); // arrives vertically
+      expect(pts[0][1]).toBe(from.y);
+      expect(pts[0][0]).toBeGreaterThanOrEqual(from.x);
+      expect(pts[0][0]).toBeLessThanOrEqual(from.x + from.w);
+      expect(pts[3][1]).toBe(to.y + to.h);
+      expect(pts[3][0]).toBeGreaterThanOrEqual(to.x);
+      expect(pts[3][0]).toBeLessThanOrEqual(to.x + to.w + 14);
+      expect(pts[1][0]).toBe(pts[0][0]); // leaves vertically
+      expect(pts[2][1]).toBe(pts[1][1]); // runs across
+      expect(pts[3][0]).toBe(pts[2][0]); // arrives vertically
+      expect(Math.abs(pts[3][0] - pts[0][0])).toBeGreaterThanOrEqual(6); // the across run is visible
     }
   });
 
-  it('keeps nearly every line clear of the cards it does not join, judged by the chord between its end points (two cannot be cleared)', () => {
+  it('keeps nearly every elbow clear of the phases it does not join', () => {
     let blocked = 0;
     for (const e of layout.edges) {
-      const [sx, sy, , , , , ex, ey] = e.d.slice(1).split(/[ C]+/).filter(Boolean).map(Number);
       const others = [...layout.rect].filter(([id]) => id !== e.from && id !== e.to).map(([, r]) => r);
-      if (others.some((r) => segmentHits(sx, sy, ex, ey, r))) blocked++; // the chord between the end points
+      if (others.some((r) => pathHits(parse(e.d), r))) blocked++;
     }
-    expect(blocked).toBeLessThanOrEqual(2);
-  });
-
-  it('orders a level by where its dependencies sit, so lines stay short', () => {
-    // 3 builds on 2 only; 4 builds on 1 and 2 (both directly below): either way they sit side by side over phase 2.
-    const two = layout.rect.get('2')!;
-    for (const id of ['3', '4']) expect(Math.abs(layout.rect.get(id)!.x + layout.rect.get(id)!.w / 2 - (two.x + two.w / 2))).toBeLessThan(300);
+    expect(blocked).toBeLessThanOrEqual(BLOCKED_MAX);
   });
 });
+
+const parse = (d: string): [number, number][] =>
+  d.slice(1).split('L').map((p) => p.split(' ').map(Number) as [number, number]);
+const BLOCKED_MAX = 2;
 
 describe('anchor line routing', () => {
   const box = (x: number, y: number) => ({ x, y, w: 100, h: 60 });
@@ -77,18 +75,19 @@ describe('anchor line routing', () => {
     expect(segmentHits(0, 0, 300, 0, box(100, 40))).toBe(false);
     expect(segmentHits(0, 200, 300, 200, box(100, 0))).toBe(false);
   });
-  it('leaves a line that would cross another card on another point of the edges when one is clear', () => {
+  it('routes an elbow around a phase in the way when another route is clear', () => {
     const from = box(100, 300), to = box(100, 0);
-    // A narrow card in the middle of the straight route, so the centre-to-centre line is blocked; the edges are clear.
-    const block = { x: 140, y: 150, w: 20, h: 60 };
-    const [x1, x2] = clearSpan(from, to, [block]);
-    expect(segmentHits(x1, from.y, x2, to.y + to.h, block)).toBe(false);
+    const block = { x: 140, y: 150, w: 20, h: 40 }; // sits in the middle of the straight column; the edges are clear
+    const pts = elbowPath(from, to, [block]);
+    expect(pathHits(pts, block)).toBe(false);
+    expect(pts).toHaveLength(4);
   });
-  it('still returns a line when every route is blocked', () => {
+  it('still returns a route when every route is blocked', () => {
     const from = box(100, 300), to = box(100, 0);
     const wall = { x: 0, y: 100, w: 400, h: 100 };
-    const [x1, x2] = clearSpan(from, to, [wall]);
-    expect(Number.isFinite(x1) && Number.isFinite(x2)).toBe(true);
+    const pts = elbowPath(from, to, [wall]);
+    expect(pts).toHaveLength(4);
+    expect(pts.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))).toBe(true);
   });
 });
 

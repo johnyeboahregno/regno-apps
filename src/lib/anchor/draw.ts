@@ -69,11 +69,8 @@ export function layoutLevels(rooms: Pick<Room, 'id' | 'dependsOn'>[]): Layout {
     for (const dep of r.dependsOn) {
       const from = rect.get(dep)!;
       const others = [...rect].filter(([id]) => id !== dep && id !== r.id).map(([, box]) => box);
-      const [x1, x2] = clearSpan(from, to, others);
-      // A smooth curve that leaves the phase built on vertically and arrives at the phase that needs it vertically, like a
-      // mind map's branches. Its end points are the ones chosen for a clear straight line (clearSpan).
-      const y1 = from.y, y2 = to.y + to.h, mid = (y1 + y2) / 2;
-      edges.push({ from: dep, to: r.id, d: `M${x1} ${y1}C${x1} ${mid} ${x2} ${mid} ${x2} ${y2}` });
+      const path = elbowPath(from, to, others);
+      edges.push({ from: dep, to: r.id, d: `M${path.map(([x, y]) => `${x} ${y}`).join('L')}` });
     }
   }
   return { width: WIDTH, height, levels, level, rect, bandY, edges };
@@ -81,25 +78,41 @@ export function layoutLevels(rooms: Pick<Room, 'id' | 'dependsOn'>[]): Layout {
 
 /** Where a line may leave the top of a phase or land on the bottom of the phase that needs it: centre first, then outwards. */
 const ATTACH = [0.5, 0.3, 0.7, 0.15, 0.85];
+/** How far below the phase that needs it the horizontal run of a line goes. */
+const RUN = 14;
 
 /**
- * Chooses where the straight line from `from` (top edge) to `to` (bottom edge) starts and ends, so that it runs clear of every
- * other phase. It stays one straight segment; only its end points move along the edges. When no pair is clear, the pair that
- * crosses least is used. A line that would be exactly vertical is nudged, so it always reads as angled.
+ * The route of a line from `from` (top edge) to `to` (bottom edge): up out of the phase built on, across in the gap just below
+ * the phase that needs it, then up into it. That is an elbow with two corners, and the first and last runs are vertical. The
+ * ends are chosen so no run crosses another phase; when none is clear, the route that crosses least is used.
  */
-export function clearSpan(from: Rect, to: Rect, others: Rect[]): [number, number] {
-  let best: { x1: number; x2: number; hits: number } | null = null;
-  for (const a of ATTACH) {
-    for (const b of ATTACH) {
-      const x1 = from.x + from.w * a;
-      let x2 = to.x + to.w * b;
-      if (Math.abs(x2 - x1) < 6) x2 = x1 + (x2 >= x1 ? 14 : -14);
-      const hits = others.filter((box) => segmentHits(x1, from.y, x2, to.y + to.h, box)).length;
-      if (!best || hits < best.hits) best = { x1, x2, hits };
-      if (hits === 0) return [x1, x2];
+export function elbowPath(from: Rect, to: Rect, others: Rect[]): [number, number][] {
+  const y1 = from.y, y2 = to.y + to.h;
+  const channels = [y2 + RUN, (y1 + y2) / 2];
+  let best: { pts: [number, number][]; hits: number } | null = null;
+  for (const ch of channels) {
+    for (const a of ATTACH) {
+      for (const b of ATTACH) {
+        const x1 = from.x + from.w * a;
+        let x2 = to.x + to.w * b;
+        if (Math.abs(x2 - x1) < 6) x2 = x1 + (x2 >= x1 ? 14 : -14); // always a visible jog, so at least two corners
+        const pts: [number, number][] = [[x1, y1], [x1, ch], [x2, ch], [x2, y2]];
+        const hits = others.filter((box) => pathHits(pts, box)).length;
+        if (!best || hits < best.hits) best = { pts, hits };
+        if (hits === 0) return pts;
+      }
     }
   }
-  return [best!.x1, best!.x2];
+  return best!.pts;
+}
+
+/** True when any run of the route crosses the box. */
+export function pathHits(pts: [number, number][], box: Rect): boolean {
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
+    if (segmentHits(ax, ay, bx, by, box)) return true;
+  }
+  return false;
 }
 
 /** True when the segment crosses the box (Liang–Barsky clipping), with a small margin around the box. */
