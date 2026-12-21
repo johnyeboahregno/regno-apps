@@ -35,30 +35,30 @@ describe('anchor levels layout', () => {
     rects.forEach((a, i) => rects.slice(i + 1).forEach((b) => expect(overlaps(a, b)).toBe(false)));
   });
 
-  it('draws one straight, angled line per dependency, from the top edge of the phase built on to the bottom edge of the phase that needs it', () => {
+  it('draws one smooth curve per dependency, leaving the top edge of the phase built on and arriving at the bottom edge of the phase that needs it', () => {
     expect(layout.edges).toHaveLength(plan.reduce((n, p) => n + p.dependsOn.length, 0));
     for (const e of layout.edges) {
-      expect(e.d).toMatch(/^M[-\d.]+ [-\d.]+L[-\d.]+ [-\d.]+$/); // a straight segment: no curves, no bends
+      expect(e.d).toMatch(/^M[-\d.]+ [-\d.]+C[-\d.]+ [-\d.]+ [-\d.]+ [-\d.]+ [-\d.]+ [-\d.]+$/); // one cubic curve
       const from = layout.rect.get(e.from)!, to = layout.rect.get(e.to)!;
-      const [start, end] = e.d.slice(1).split('L');
-      const [sx, sy] = start.split(' ').map(Number), [ex, ey] = end.split(' ').map(Number);
+      const nums = e.d.slice(1).split(/[ C]+/).filter(Boolean).map(Number);
+      const [sx, sy, c1x, , c2x, , ex, ey] = nums;
       expect(sy).toBe(from.y);
       expect(sx).toBeGreaterThanOrEqual(from.x);
       expect(sx).toBeLessThanOrEqual(from.x + from.w);
       expect(ey).toBe(to.y + to.h);
       expect(ex).toBeGreaterThanOrEqual(to.x);
       expect(ex).toBeLessThanOrEqual(to.x + to.w + 14);
-      expect(Math.abs(ex - sx)).toBeGreaterThanOrEqual(6); // always angled
+      expect(c1x).toBe(sx); // leaves vertically
+      expect(c2x).toBe(ex); // arrives vertically
     }
   });
 
-  it('keeps nearly every line clear of the cards it does not join (the plan has two that cannot be cleared with a straight line)', () => {
+  it('keeps nearly every line clear of the cards it does not join, judged by the chord between its end points (two cannot be cleared)', () => {
     let blocked = 0;
     for (const e of layout.edges) {
-      const [start, end] = e.d.slice(1).split('L');
-      const [sx, sy] = start.split(' ').map(Number), [ex, ey] = end.split(' ').map(Number);
+      const [sx, sy, , , , , ex, ey] = e.d.slice(1).split(/[ C]+/).filter(Boolean).map(Number);
       const others = [...layout.rect].filter(([id]) => id !== e.from && id !== e.to).map(([, r]) => r);
-      if (others.some((r) => segmentHits(sx, sy, ex, ey, r))) blocked++;
+      if (others.some((r) => segmentHits(sx, sy, ex, ey, r))) blocked++; // the chord between the end points
     }
     expect(blocked).toBeLessThanOrEqual(2);
   });

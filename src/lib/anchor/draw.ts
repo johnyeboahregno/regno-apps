@@ -70,7 +70,10 @@ export function layoutLevels(rooms: Pick<Room, 'id' | 'dependsOn'>[]): Layout {
       const from = rect.get(dep)!;
       const others = [...rect].filter(([id]) => id !== dep && id !== r.id).map(([, box]) => box);
       const [x1, x2] = clearSpan(from, to, others);
-      edges.push({ from: dep, to: r.id, d: `M${x1} ${from.y}L${x2} ${to.y + to.h}` });
+      // A smooth curve that leaves the phase built on vertically and arrives at the phase that needs it vertically, like a
+      // mind map's branches. Its end points are the ones chosen for a clear straight line (clearSpan).
+      const y1 = from.y, y2 = to.y + to.h, mid = (y1 + y2) / 2;
+      edges.push({ from: dep, to: r.id, d: `M${x1} ${y1}C${x1} ${mid} ${x2} ${mid} ${x2} ${y2}` });
     }
   }
   return { width: WIDTH, height, levels, level, rect, bandY, edges };
