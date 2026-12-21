@@ -97,12 +97,6 @@
     <section class="plan" aria-label="Levels of the solution">
       <svg viewBox="0 0 {layout.width} {layout.height}" role="group" aria-label="Phases of the Anchor platform by level"
         data-testid="levels" data-levels={layout.levels} data-complete={complete}>
-        <defs>
-          <marker id="anc-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path class="arrow" d="M0 1L9 5L0 9z" />
-          </marker>
-        </defs>
-
         {#each layout.bandY as y, l (l)}
           <line class="band-line" x1="8" y1={y + BAND / 2} x2={layout.width - 8} y2={y + BAND / 2} />
           <text class="level" x="14" y={y + 5} data-testid="level-label">Level {l}</text>
@@ -112,7 +106,7 @@
         {#each layout.edges as e (e.from + '>' + e.to)}
           {@const fromDone = roomState(byId.get(e.from)!, snapshot.states) === 'done'}
           <path class="trace" class:done={fromDone} class:on={e.from === selected.id || e.to === selected.id}
-            d={e.d} marker-end="url(#anc-arrow)" data-testid="link" data-from={e.from} data-to={e.to} />
+            d={e.d} data-testid="link" data-from={e.from} data-to={e.to} />
         {/each}
 
         {#each rooms as room (room.id)}
@@ -285,7 +279,6 @@
   .trace { fill: none; stroke: var(--ink-faint); stroke-width: 2; stroke-opacity: 0.6; }
   .trace.done { stroke: var(--good); stroke-opacity: 0.85; }
   .trace.on { stroke: var(--signal-2); stroke-opacity: 1; stroke-width: 2.6; }
-  .arrow { fill: context-stroke; }
 
   .room { cursor: pointer; outline: none; transition: opacity 0.2s ease; }
   .room.dim { opacity: 0.4; }
