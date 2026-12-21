@@ -21,11 +21,11 @@ export interface Layout {
 
 export const WIDTH = 1000;
 const GUTTER = 64; // level labels on the left
-const PAD = 16;
-const GAP = 22;
-export const BAND = 84;
-export const NODE_H = 66;
-const MAX_W = 272;
+const PAD = 20;
+const GAP = 48;
+export const BAND = 124;
+export const NODE_H = 76;
+const MAX_W = 240;
 
 /**
  * Lays the phases out by level. Within a level, phases are ordered by where the phases they depend on sit (the average of their
@@ -77,18 +77,10 @@ export function layoutLevels(rooms: Pick<Room, 'id' | 'dependsOn'>[]): Layout {
 
 const clamp = (pct: number) => Math.min(100, Math.max(0, pct));
 
-/** The filled part of a phase's block at `pct` percent: blocks fill from the bottom up. */
-export function fillRect(r: Rect, pct: number): Rect {
-  const fh = (r.h * clamp(pct)) / 100;
-  return { x: r.x, y: r.y + r.h - fh, w: r.w, h: fh };
-}
-
-/** The bright line on top of the fill, or null when the block is empty or full: there is no edge to show then. */
-export function fillEdge(r: Rect, pct: number): Line | null {
-  const p = clamp(pct);
-  if (p <= 0 || p >= 100) return null;
-  const f = fillRect(r, p);
-  return { x1: f.x, y1: f.y, x2: f.x + f.w, y2: f.y };
+/** The progress bar along the bottom of a phase: inset from the card's edges, as long as the phase is done. */
+export function barRect(r: Rect, pct: number): Rect {
+  const inset = 14;
+  return { x: r.x + inset, y: r.y + r.h - 6, w: ((r.w - 2 * inset) * clamp(pct)) / 100, h: 4 };
 }
 
 /** Breaks `text` into at most `maxLines` lines of at most `maxChars`, ending with … when it does not all fit. */

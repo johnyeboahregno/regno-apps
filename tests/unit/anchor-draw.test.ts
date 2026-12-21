@@ -1,7 +1,7 @@
 // Geometry for /anchor's levels of the solution (src/lib/anchor/draw.ts): where each phase sits, the lines between phases, how
 // blocks fill, and how a goal wraps onto its block.
 import { describe, expect, it } from 'vitest';
-import { fillEdge, fillRect, layoutLevels, WIDTH, wrapText } from '../../src/lib/anchor/draw.ts';
+import { barRect, layoutLevels, WIDTH, wrapText } from '../../src/lib/anchor/draw.ts';
 
 const plan = Object.entries({
   D: [], 0: ['D'], 1: ['0'], 2: ['1'], 3: ['2'], 4: ['1', '2'], 5: ['4'], 6: ['5'], 7: ['4'], 8: ['2', '3'], 9: ['3', '4']
@@ -50,18 +50,16 @@ describe('anchor levels layout', () => {
   });
 });
 
-describe('anchor block fill', () => {
-  const r = { x: 40, y: 200, w: 200, h: 60 };
-  it('fills a block from the bottom up and never outside it', () => {
-    expect(fillRect(r, 0)).toEqual({ x: 40, y: 260, w: 200, h: 0 });
-    expect(fillRect(r, 50)).toEqual({ x: 40, y: 230, w: 200, h: 30 });
-    expect(fillRect(r, 140)).toEqual(r);
-    expect(fillRect(r, -5).h).toBe(0);
+describe('anchor progress bar', () => {
+  const r = { x: 40, y: 200, w: 200, h: 76 };
+  it('is inset from the card and as long as the phase is done', () => {
+    expect(barRect(r, 0).w).toBe(0);
+    expect(barRect(r, 50)).toEqual({ x: 54, y: 270, w: 86, h: 4 });
+    expect(barRect(r, 100).w).toBe(172);
   });
-  it('puts the fill line on top of the fill, and none when empty or full', () => {
-    expect(fillEdge(r, 50)).toEqual({ x1: 40, y1: 230, x2: 240, y2: 230 });
-    expect(fillEdge(r, 0)).toBeNull();
-    expect(fillEdge(r, 100)).toBeNull();
+  it('never goes past the card, whatever percentage it is given', () => {
+    expect(barRect(r, 140).w).toBe(172);
+    expect(barRect(r, -10).w).toBe(0);
   });
 });
 

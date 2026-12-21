@@ -52,7 +52,6 @@ test('ANC-13 phases sit on levels set by what they depend on, linked by lines, w
     for (const d of r.dependsOn) expect(top).toBeLessThan((await page.locator(`[data-room="${d}"]`).boundingBox())!.y);
   }
   await expect(page.locator('section.plan')).not.toContainText(/Kitchen|Garage|Hallway|Attic|Basement|roof/i);
-  await expect(page.getByTestId('tape')).toHaveCount(await page.locator('[data-testid="room"][data-state="doing"]').count());
   await expect(page.getByTestId('tick')).toHaveCount(await page.locator('[data-testid="room"][data-state="done"]').count());
 });
 
