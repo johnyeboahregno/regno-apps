@@ -224,7 +224,7 @@
 <style>
   header {
     position: sticky; top: 0; z-index: 1; display: flex; gap: 12px; align-items: center; padding: 14px 24px;
-    background: var(--nav-bg); border-bottom: 1px solid var(--line); backdrop-filter: blur(8px);
+    background: none; border-bottom: 1px solid var(--line);
   }
   .logo { height: 32px; width: 32px; }
   h1 { margin: 0; flex: 1; font: 600 1.1rem var(--display); color: var(--ink-dim); }
