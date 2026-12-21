@@ -26,8 +26,9 @@
   const complete = $derived(isComplete(snapshot.states, rooms));
   const selected = $derived(byId.get(selectedId) ?? rooms[0]);
   const neededBy = $derived(dependentsOf(rooms, selected.id));
-  /** The selected phase and the phases directly linked to it, highlighted together. */
-  const related = $derived(new Set([selected.id, ...selected.dependsOn, ...neededBy]));
+  /** The selected phase's lines are drawn last, so no other line covers them. */
+  const edgesInOrder = $derived([...layout.edges].sort((x, y) => Number(isOn(x)) - Number(isOn(y))));
+  function isOn(e: { from: string; to: string }) { return e.from === selected.id || e.to === selected.id; }
   const counts = $derived.by(() => {
     const all = rooms.flatMap((r) => r.items.map((i) => stateOf(snapshot.states, i.id)));
     return { done: all.filter((s) => s === 'done').length, doing: all.filter((s) => s === 'doing').length, total: all.length };
@@ -77,13 +78,13 @@
 <main>
   <section class="summary" aria-labelledby="h-overall">
     <div>
-      <h2 id="h-overall">Anchor and the Regno live data platform</h2>
-      <p class="dim">Each block is a phase of the work plan, filling as its parts are built. A phase sits one level above the highest phase it depends on; the lines show what builds on what.</p>
+      <h2 id="h-overall">Anchor build progress</h2>
+      <p class="dim">Read it from the bottom up. Each box is a phase of the work; a line means the phase above needs the one below first. Click a box to see its tasks.</p>
       {#if data.planMissing}<p class="dim" data-testid="example">This build has no plan snapshot, so it shows an example plan.</p>{/if}
     </div>
     <div class="overall">
       <span class="big" data-testid="overall">{overall}%</span>
-      <span class="dim">{counts.done} done · {counts.doing} in progress · {counts.total} items</span>
+      <span class="dim">{counts.done} of {counts.total} tasks done · {counts.doing} in progress</span>
       <span class="live" data-testid="live" data-state={live}>
         <span class="dot"></span>{live === 'live' ? 'Live' : live === 'connecting' ? 'Connecting…' : 'Reconnecting…'}
       </span>
@@ -99,13 +100,12 @@
         data-testid="levels" data-levels={layout.levels} data-complete={complete}>
         {#each layout.bandY as y, l (l)}
           <line class="band-line" x1="8" y1={y + BAND / 2} x2={layout.width - 8} y2={y + BAND / 2} />
-          <text class="level" x="14" y={y + 5} data-testid="level-label">Level {l}</text>
+          <text class="level" x="14" y={y + 5} data-testid="level-label">Step {l + 1}</text>
         {/each}
 
         <!-- Each line runs from a phase up to a phase that needs it. -->
-        {#each layout.edges as e (e.from + '>' + e.to)}
-          {@const fromDone = roomState(byId.get(e.from)!, snapshot.states) === 'done'}
-          <path class="trace" class:done={fromDone} class:on={e.from === selected.id || e.to === selected.id}
+        {#each edgesInOrder as e (e.from + '>' + e.to)}
+          <path class="trace" class:on={isOn(e)}
             d={e.d} data-testid="link" data-from={e.from} data-to={e.to} />
         {/each}
 
@@ -118,7 +118,6 @@
           <g
             class="room"
             class:selected={room.id === selected.id}
-            class:dim={!related.has(room.id)}
             data-testid="room"
             data-room={room.id}
             data-level={layout.level.get(room.id)}
@@ -166,28 +165,28 @@
         <li><span class="swatch todo"></span>Not started</li>
         <li><span class="swatch doing"></span>In progress</li>
         <li><span class="swatch done"></span>Complete</li>
-        <li><span class="swatch link"></span>Needed by the phase at the arrow</li>
+        <li><span class="swatch link"></span>Needed first by the phase above</li>
       </ul>
     </section>
 
     <aside>
       <section aria-labelledby="h-room" data-testid="panel">
-        <h2 id="h-room">Phase {selected.phase} <span class="dim">· Level {layout.level.get(selected.id)} · {roomPercent(selected, snapshot.states)}%</span></h2>
+        <h2 id="h-room">Phase {selected.phase} <span class="dim">· {roomPercent(selected, snapshot.states)}% done</span></h2>
         <p class="goal">{titleOf(selected)}</p>
         <dl class="relations">
-          <dt>Builds on</dt>
+          <dt>Needs first</dt>
           <dd data-testid="builds-on">
             {#each selected.dependsOn as id (id)}
               <button type="button" class="chip" data-state={roomState(byId.get(id)!, snapshot.states)} onclick={() => (selectedId = id)}
                 title={titleOf(byId.get(id)!)}>Phase {id}</button>
             {:else}<span class="dim">Nothing: a starting point</span>{/each}
           </dd>
-          <dt>Needed by</dt>
+          <dt>Unlocks</dt>
           <dd data-testid="needed-by">
             {#each neededBy as id (id)}
               <button type="button" class="chip" data-state={roomState(byId.get(id)!, snapshot.states)} onclick={() => (selectedId = id)}
                 title={titleOf(byId.get(id)!)}>Phase {id}</button>
-            {:else}<span class="dim">Nothing: a top level</span>{/each}
+            {:else}<span class="dim">Nothing: a final step</span>{/each}
           </dd>
         </dl>
         <ul class="items">
@@ -276,12 +275,11 @@
   .band-line { stroke: var(--line-soft); stroke-width: 1; stroke-dasharray: 4 6; }
   .level { fill: var(--ink-faint); font: 600 12px var(--body); }
   .done-note { fill: var(--good); font: 700 13px var(--body); letter-spacing: 0.08em; text-transform: uppercase; }
-  .trace { fill: none; stroke: var(--ink-faint); stroke-width: 2; stroke-opacity: 0.6; }
-  .trace.done { stroke: var(--good); stroke-opacity: 0.85; }
+  /* Lines stay quiet; only the selected phase's lines stand out. */
+  .trace { fill: none; stroke: var(--ink-faint); stroke-width: 1.5; stroke-opacity: 0.45; }
   .trace.on { stroke: var(--signal-2); stroke-opacity: 1; stroke-width: 2.6; }
 
   .room { cursor: pointer; outline: none; transition: opacity 0.2s ease; }
-  .room.dim { opacity: 0.4; }
   .room:hover, .room:focus-visible { opacity: 1; }
   .card { fill: var(--panel); }
   .head.todo { fill: var(--ink-faint); }
