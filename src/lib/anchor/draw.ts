@@ -15,7 +15,7 @@ export interface Layout {
   rect: Map<string, Rect>;
   /** The vertical middle of each level's band, for its label. */
   bandY: number[];
-  /** One per dependency, from the phase built on (`from`) up to the phase that needs it (`to`). */
+  /** One per dependency, a straight line from the phase built on (`from`) up to the phase that needs it (`to`). */
   edges: Edge[];
 }
 
@@ -66,10 +66,13 @@ export function layoutLevels(rooms: Pick<Room, 'id' | 'dependsOn'>[]): Layout {
     const to = rect.get(r.id)!;
     for (const dep of r.dependsOn) {
       const from = rect.get(dep)!;
+      // Straight and angled only: from the top of the phase built on to the bottom of the phase that needs it. A line that
+      // would run exactly straight up is nudged sideways, so it still reads as angled.
       const x1 = from.x + from.w / 2, y1 = from.y;
-      const x2 = to.x + to.w / 2, y2 = to.y + to.h;
-      const my = (y1 + y2) / 2;
-      edges.push({ from: dep, to: r.id, d: `M${x1} ${y1}C${x1} ${my} ${x2} ${my} ${x2} ${y2}` });
+      const direct = to.x + to.w / 2;
+      const x2 = Math.abs(direct - x1) < 6 ? direct + 14 : direct;
+      const y2 = to.y + to.h;
+      edges.push({ from: dep, to: r.id, d: `M${x1} ${y1}L${x2} ${y2}` });
     }
   }
   return { width: WIDTH, height, levels, level, rect, bandY, edges };
