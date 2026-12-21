@@ -140,3 +140,12 @@ test('the header has no background, only a bottom border', async ({ page }) => {
   await expect(header).toHaveCSS('border-bottom-style', 'solid');
   await expect(header).toHaveCSS('border-bottom-width', '1px');
 });
+
+test('reads simply: steps from the bottom, plain labels, no greyed-out phases', async ({ page }) => {
+  await page.goto('/anchor');
+  await expect(page.getByTestId('level-label').first()).toHaveText('Step 1');
+  await expect(page.getByTestId('panel')).toContainText('Needs first');
+  await expect(page.getByTestId('panel')).toContainText('Unlocks');
+  await expect(page.locator('section.plan')).not.toContainText('arrow');
+  for (const room of await page.getByTestId('room').all()) await expect(room).toHaveCSS('opacity', '1');
+});
