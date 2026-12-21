@@ -35,12 +35,16 @@ describe('anchor levels layout', () => {
     rects.forEach((a, i) => rects.slice(i + 1).forEach((b) => expect(overlaps(a, b)).toBe(false)));
   });
 
-  it('draws one line per dependency, from the top of the phase built on to the bottom of the phase that needs it', () => {
+  it('draws one straight, angled line per dependency, from the top of the phase built on to the bottom of the phase that needs it', () => {
     expect(layout.edges).toHaveLength(plan.reduce((n, p) => n + p.dependsOn.length, 0));
-    const e = layout.edges.find((x) => x.from === '2' && x.to === '4')!;
-    const from = layout.rect.get('2')!, to = layout.rect.get('4')!;
-    expect(e.d.startsWith(`M${from.x + from.w / 2} ${from.y}`)).toBe(true);
-    expect(e.d.endsWith(`${to.x + to.w / 2} ${to.y + to.h}`)).toBe(true);
+    for (const e of layout.edges) {
+      expect(e.d).toMatch(/^M[\d.]+ [\d.]+L[\d.]+ [\d.]+$/); // a straight segment: no curves
+      const from = layout.rect.get(e.from)!, to = layout.rect.get(e.to)!;
+      const [start, end] = e.d.slice(1).split('L');
+      expect(start).toBe(`${from.x + from.w / 2} ${from.y}`);
+      expect(end.endsWith(` ${to.y + to.h}`)).toBe(true);
+      expect(Math.abs(Number(end.split(' ')[0]) - (from.x + from.w / 2))).toBeGreaterThanOrEqual(6); // always angled
+    }
   });
 
   it('orders a level by where its dependencies sit, so lines stay short', () => {
