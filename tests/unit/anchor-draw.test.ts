@@ -93,14 +93,14 @@ describe('anchor line routing', () => {
 });
 
 describe('anchor progress bar', () => {
-  const r = { x: 40, y: 200, w: 200, h: 76 };
+  const r = { x: 40, y: 200, w: 200, h: 88 };
   it('is inset from the card and as long as the phase is done', () => {
     expect(barRect(r, 0).w).toBe(0);
-    expect(barRect(r, 50)).toEqual({ x: 54, y: 270, w: 86, h: 4 });
-    expect(barRect(r, 100).w).toBe(172);
+    expect(barRect(r, 50)).toEqual({ x: 52, y: 276, w: 88, h: 5 });
+    expect(barRect(r, 100).w).toBe(176);
   });
   it('never goes past the card, whatever percentage it is given', () => {
-    expect(barRect(r, 140).w).toBe(172);
+    expect(barRect(r, 140).w).toBe(176);
     expect(barRect(r, -10).w).toBe(0);
   });
 });
