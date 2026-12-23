@@ -1,13 +1,12 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { LOGO, readTheme, THEME_KEY, type Theme } from '#lib/apps.ts';
+  import { LOGO } from '#lib/apps.ts';
   import SignOut from '#lib/SignOut.svelte';
   import { dependentsOf, type ItemState, type Room } from '#lib/anchor/plan.ts';
   import { isComplete, overallPercent, roomPercent, roomState, stateOf, type Snapshot } from '#lib/anchor/progress.ts';
   import { BAND, barRect, HEAD_H, layoutLevels, wrapText } from '#lib/anchor/draw.ts';
 
   let { data } = $props();
-  let theme = $state<Theme>('dark');
   // Starts from the server's copy, then follows the event stream (ANC-5).
   let snapshot = $state<Snapshot>(untrack(() => data.snapshot));
   let live = $state<'connecting' | 'live' | 'reconnecting'>('connecting');
@@ -38,7 +37,6 @@
   const titleOf = (r: Room) => r.summary || `Phase ${r.phase}`;
 
   onMount(() => {
-    try { theme = readTheme(localStorage.getItem(THEME_KEY)); } catch { /* keep dark */ }
     motion = window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches ?? false;
     // EventSource reconnects by itself after a drop (for example while a new version is deployed).
     const events = new EventSource('/anchor/events');
@@ -49,12 +47,6 @@
     events.onerror = () => (live = 'reconnecting');
     return () => events.close();
   });
-
-  function toggleTheme() {
-    theme = theme === 'dark' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = theme;
-    try { localStorage.setItem(THEME_KEY, theme); } catch { /* not remembered */ }
-  }
 
   function keyOpen(e: KeyboardEvent, id: string) {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectedId = id; }
@@ -72,7 +64,6 @@
   <h1>Anchor build</h1>
   <a class="nav" href="/">Apps</a>
   {#if data.user}<SignOut />{/if}
-  <button type="button" onclick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>◐</button>
 </header>
 
 <main>
@@ -221,6 +212,48 @@
 </div>
 
 <style>
+  /* Regno Corporate style (design/styles/corporate/README.md): light warm paper, white cards, thin warm borders, one accent.
+     Scoped to this page; the page does not offer theme switching. Mapped onto the page's tokens. */
+  .page {
+    --bg: #fbf9f4; --bg-alt: #f7f3ea; --bg-deep: #f7f3ea; --panel: #ffffff; --panel-2: #f7f3ea;
+    --line: #e6e0d4; --line-soft: #f0ebe2; --ink: #15201d; --ink-dim: #404a46; --ink-faint: #5f6763;
+    --signal: #8f6720; --signal-2: #17604d; --signal-glow: rgba(31, 122, 99, 0.22);
+    --signal-active-glow: rgba(31, 122, 99, 0.28); --signal-hover: #e4f0ea; --good: #1f7a63;
+    --telemetry: #b8862f; --nav-bg: #fbf9f4; --on-signal: #ffffff;
+    --r: 8px; --r-sm: 6px; --maxw: 1360px;
+    --display: 'Inter', 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --body: var(--display);
+    background: var(--bg); color: var(--ink); font: 400 0.8125rem / 1.45 var(--body); min-height: 100vh;
+  }
+  /* Cards: white, thin warm border, soft shadow; titles 14px semibold; labels 10.5px uppercase; 20px between sections. */
+  .page section {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--r);
+    box-shadow: 0 1px 0 rgba(21, 32, 29, 0.04), 0 10px 28px -16px rgba(15, 43, 39, 0.22); padding: 16px;
+  }
+  .page h2 { font: 600 0.875rem / 1.3 var(--display); color: var(--ink); margin: 0 0 8px; }
+  .page .dim { color: var(--ink-dim); font-size: 0.75rem; }
+  .page main { gap: 20px; padding: 20px 28px; }
+  .page .layout { gap: 20px; }
+  .page aside { gap: 20px; }
+  .page .big { font: 600 1.625rem / 1 var(--display); letter-spacing: -0.02em; }
+  .page .summary .dim { font-size: 0.8125rem; color: var(--ink-dim); }
+  .page .live { font: 500 0.6875rem var(--display); color: var(--ink-dim); }
+  .page .bar { background: #ece7dc; border-color: var(--line); }
+  .page .bar span { background: var(--c-accent, #1f7a63); }
+  .page button { background: var(--panel); border-color: var(--line); color: var(--ink); font-weight: 600; font-size: 0.75rem; }
+  .page button:hover { background: var(--panel-2); border-color: var(--line); }
+  /* Text that must pass contrast: faint is for borders only, so text uses the muted ink. */
+  .page .level, .page .id, .page .badge, .page .feed time, .page .relations dt, .page .live .dot { color: var(--ink-faint); }
+  .page .level { fill: var(--ink-faint); font: 600 0.75rem var(--display); }
+  .page .relations dt { font: 600 0.65625rem var(--display); text-transform: uppercase; letter-spacing: 0.07em; }
+  .page .key { font-family: var(--mono); letter-spacing: 0.07em; }
+  .page .room[data-state='todo'] .key, .page .room[data-state='todo'] .pct { fill: var(--ink-dim); }
+  .page .head.todo { fill: #efeade; }
+  .page .tick circle { fill: #ffffff; }
+  .page .meta, .page .meter-track { fill: var(--ink-faint); }
+  .page .card { fill: #ffffff; }
+  .page .frame { stroke: var(--line); }
+
   header {
     position: sticky; top: 0; z-index: 1; display: flex; gap: 12px; align-items: center; padding: 14px 24px;
     background: none; border-bottom: 1px solid var(--line);
