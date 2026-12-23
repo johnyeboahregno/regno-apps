@@ -149,3 +149,11 @@ test('reads simply: steps from the bottom, plain labels, no greyed-out phases', 
   await expect(page.locator('section.plan')).not.toContainText('arrow');
   for (const room of await page.getByTestId('room').all()) await expect(room).toHaveCSS('opacity', '1');
 });
+
+test('uses the Regno Corporate style: warm paper, white cards, no theme switch', async ({ page }) => {
+  await page.goto('/anchor');
+  await expect(page.locator('.page').first()).toHaveCSS('background-color', 'rgb(251, 249, 244)');
+  await expect(page.locator('section.plan')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.locator('section.plan')).toHaveCSS('border-top-left-radius', '8px');
+  await expect(page.getByRole('button', { name: /theme/i })).toHaveCount(0);
+});
