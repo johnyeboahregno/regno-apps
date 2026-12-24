@@ -26,15 +26,24 @@ Tickets: #49 (tabs and tree, PR #47), #50 (layout fix, PR #48), #51 (these docs)
 
 ## Data
 
-The content is a private gap analysis and implementation plan: two top-level rows, the gaps by area and the plan by phase. Nothing
-about it belongs in this public repository (ADR 0006, amendment 2026-12-24).
+The content is a private snapshot with three top-level groups, in this order:
+
+1. **Defects found in VWR**: verified faults, each with its location, to fix first.
+2. **Gap analysis**: what the reference product has that VWR lacks, by area (data path, filters and functions, compare and X axis,
+   line chart, displays, platform and live), plus a group for where VWR is already ahead.
+3. **Plan**: the phases of work, in order, each with its items.
+
+Nothing about the content belongs in this public repository (ADR 0006, amendment 2026-12-24). Only the structure is described here.
 
 The tree comes from `src/lib/anchor/gap-plan.json`, which is **never committed** (`.gitignore`), like `plan.json` and `progress.json`
 (ADR 0006). `src/lib/anchor/gap-plan.example.json` is the committed example and is used when the snapshot is missing; the page says so.
+The tree is read when the build runs, and it is not live: it has no progress tracking, unlike the Anchor build on the first tab.
 
 Format: `{ "nodes": [{ "id", "title", "size"?, "detail"?, "children"?: [...] }] }`. IDs are unique across the whole tree.
-`src/lib/anchor/tree.ts` checks the snapshot and builds the visible rows. `buildTree` throws on a bad snapshot, so the build and the
-tests fail rather than showing a broken tree.
+`size` is a short planning estimate (for example `S`, `M`, `L`, `XL`, or a range such as `S-M`); `detail` is one line of text.
+`src/lib/anchor/tree.ts` checks the snapshot and builds the visible rows. `buildTree` throws on a bad snapshot (a missing title or id,
+a repeated id, children that are not a list, or a size that is not text), so the build and the tests fail rather than showing a
+broken tree.
 
 ## Tests
 
@@ -45,5 +54,8 @@ tests fail rather than showing a broken tree.
 
 ## Updating the content
 
-Edit or regenerate `src/lib/anchor/gap-plan.json` in the server clone, run the tree unit test, then publish it by re-running the
-latest `master` deploy ([deploy.md](deploy.md)).
+1. Edit or regenerate `src/lib/anchor/gap-plan.json` in the server clone (`~/work/regno-apps`, which the deploy job builds from).
+2. Check it: `npx vitest run tests/unit/anchor-tree.test.ts`. The test loads whatever snapshot the clone has, so a bad file fails here.
+3. Publish it by re-running the latest successful `deploy` run on `master` (`gh run rerun <run id>`). A snapshot change is not a
+   commit, so nothing else triggers a deploy. The clone must still be on `master` ([deploy.md](deploy.md)).
+4. Check the live page signed in. The gap plan tab shows the example and says so if the snapshot is missing.
