@@ -316,10 +316,14 @@
   .mono { font-family: var(--mono); }
 
   .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
-  .tab { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 14px; color: var(--ink-dim); font-size: 0.8125rem; }
-  .tab:hover { background: none; color: var(--ink); }
-  .tab[aria-selected='true'] { color: var(--ink); border-bottom-color: var(--signal-2); }
-  .tab:focus-visible { outline: 2px solid var(--signal-2); outline-offset: -2px; }
+  /* .page .tab, so these win over the page's general .page button style. */
+  .page .tab {
+    background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; margin-bottom: -1px;
+    padding: 8px 14px; color: var(--ink-dim); font: 500 0.8125rem var(--display);
+  }
+  .page .tab:hover { background: none; color: var(--ink); }
+  .page .tab[aria-selected='true'] { color: var(--ink); font-weight: 600; border-bottom-color: var(--signal-2); }
+  .page .tab:focus-visible { outline: 2px solid var(--signal-2); outline-offset: -2px; }
   .panel { display: grid; gap: 16px; align-content: start; min-height: 0; }
   .panel[hidden] { display: none; }
   .gap-card { display: flex; flex-direction: column; gap: 8px; min-height: 0; }

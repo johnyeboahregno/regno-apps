@@ -173,6 +173,13 @@ test('the page has two tabs: the Anchor build opens first, and the gap plan is a
   await expect(page.getByTestId('panel-work')).toBeHidden();
   const grid = page.getByRole('treegrid');
   await expect(grid).toBeVisible();
+  // Layout: the toolbar keeps its own height (it once stretched to fill the card), the grid sits right under it, and the
+  // button has the page's look, not the browser's default grey.
+  const button = (await page.getByTestId('expand-all').boundingBox())!;
+  expect(button.height).toBeLessThan(40);
+  expect((await grid.boundingBox())!.y - (button.y + button.height)).toBeLessThan(16);
+  await expect(page.getByTestId('expand-all')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.getByRole('tab', { name: 'Anchor app work' })).toHaveCSS('border-top-width', '0px');
   const top = page.locator('[role="row"][aria-level="1"]');
   await expect(top).toHaveCount(2);
   await expect(top.first()).toHaveAttribute('aria-expanded', 'false');
