@@ -24,6 +24,8 @@ styled with the Regno UI themes Midnight (dark, default) and Daylight (light) fr
 - Anchor build: [`src/routes/anchor`](src/routes/anchor), at `/anchor`. The Anchor platform's build shown as levels of the solution
   (each phase on a level set by its dependencies, with lines between them) that fill in, live over Server-Sent Events (`/anchor/events`). Progress is pushed with a bearer token to `/anchor/api/progress`. The
   plan and progress are private snapshots, never committed ([ADR 0006](docs/adr/0006-anchor-progress-tracker.md)).
+  The page has two tabs: **Anchor app work** (the build above) and **Atlas 10 gap plan**, a tree grid of a gap analysis and its
+  implementation plan, also from a private snapshot ([docs/anchor-tabs.md](docs/anchor-tabs.md)).
 
 ## Develop
 
