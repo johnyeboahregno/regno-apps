@@ -157,3 +157,49 @@ test('uses the Regno Corporate style: warm paper, white cards, no theme switch',
   await expect(page.locator('section.plan')).toHaveCSS('border-top-left-radius', '8px');
   await expect(page.getByRole('button', { name: /theme/i })).toHaveCount(0);
 });
+
+test('the page has two tabs: the Anchor build opens first, and the gap plan is a tree grid', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'the tree is checked once, on desktop');
+  await page.goto('/anchor');
+  await expect(page.getByRole('tab', { name: 'Anchor app work' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('panel-work')).toBeVisible();
+  await expect(page.getByTestId('panel-gap')).toBeHidden();
+
+  await page.getByRole('tab', { name: 'Atlas 10 gap plan' }).click();
+  await expect(page.getByTestId('panel-gap')).toBeVisible();
+  // The tree scrolls inside its own box: the page itself still fits a small desktop screen.
+  await page.setViewportSize({ width: 1024, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(640);
+  await expect(page.getByTestId('panel-work')).toBeHidden();
+  const grid = page.getByRole('treegrid');
+  await expect(grid).toBeVisible();
+  const top = page.locator('[role="row"][aria-level="1"]');
+  await expect(top).toHaveCount(2);
+  await expect(top.first()).toHaveAttribute('aria-expanded', 'false');
+  // Children appear only when their parent opens; the arrow keys open and close rows.
+  await expect(page.locator('[role="row"][aria-level="2"]')).toHaveCount(0);
+  await top.first().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(top.first()).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('[role="row"][aria-level="2"]').first()).toBeVisible();
+  await page.keyboard.press('ArrowRight'); // into the first child
+  await expect(page.locator('[role="row"][aria-level="2"]').first()).toBeFocused();
+  await page.keyboard.press('ArrowLeft'); // back to the parent
+  await expect(top.first()).toBeFocused();
+  await page.keyboard.press('ArrowLeft'); // closes it
+  await expect(top.first()).toHaveAttribute('aria-expanded', 'false');
+  await page.getByTestId('expand-all').click();
+  await expect(page.locator('[role="row"][aria-level="3"]').first()).toBeVisible();
+  // Every row has a level, a position and a set size, so assistive technology can read the hierarchy.
+  for (const row of await page.locator('[role="row"][data-id]').all()) {
+    await expect(row).toHaveAttribute('aria-posinset', /^\d+$/);
+    await expect(row).toHaveAttribute('aria-setsize', /^\d+$/);
+  }
+  // The arrow keys move between tabs, and wrap round.
+  await page.getByRole('tab', { name: 'Atlas 10 gap plan' }).press('ArrowRight');
+  await expect(page.getByTestId('panel-work')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Anchor app work' })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByTestId('panel-gap')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Atlas 10 gap plan' })).toBeFocused();
+});
