@@ -102,10 +102,17 @@
 </div>
 
 <style>
-  .tree-wrap { display: grid; gap: 8px; min-height: 0; }
-  .tree-tools { display: flex; justify-content: flex-end; }
-  .expand-all { padding: 4px 10px; font-size: 0.75rem; }
-  .treegrid { border: 1px solid var(--line); border-radius: var(--r-sm); overflow: auto; background: var(--panel); min-height: 0; }
+  /* A column: the toolbar and the help line keep their own height; the grid takes what is left and scrolls inside itself. */
+  .tree-wrap { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  .tree-tools { display: flex; justify-content: flex-end; align-items: center; flex: none; }
+  /* Styled here: the page's button styles are scoped to the page and don't reach this component. */
+  .expand-all {
+    padding: 5px 12px; font: 600 0.75rem var(--body); color: var(--ink); background: var(--panel);
+    border: 1px solid var(--line); border-radius: var(--r-sm); cursor: pointer;
+  }
+  .expand-all:hover { background: var(--panel-2); }
+  .expand-all:focus-visible { outline: 2px solid var(--signal-2); outline-offset: 1px; }
+  .treegrid { flex: 0 1 auto; border: 1px solid var(--line); border-radius: var(--r-sm); overflow: auto; background: var(--panel); min-height: 0; }
   .row, .head { display: grid; grid-template-columns: minmax(280px, 2.4fr) 70px minmax(200px, 2fr); align-items: center; min-width: 0; }
   .head {
     position: sticky; top: 0; z-index: 1; background: var(--panel-2); border-bottom: 1px solid var(--line);
@@ -120,7 +127,7 @@
   .row:not(.has-children) { cursor: default; }
   .chev { display: inline-block; width: 14px; color: var(--ink-faint); }
   .title.parent { font-weight: 600; }
-  .col-1 { color: var(--ink-dim); font-family: var(--mono); font-size: 0.75rem; }
-  .col-2 { color: var(--ink-dim); font-size: 0.75rem; }
-  .keys { margin: 0; }
+  .row .col-1 { color: var(--ink-dim); font: 600 0.75rem var(--body); }
+  .row .col-2 { color: var(--ink-dim); font-size: 0.75rem; }
+  .keys { margin: 0; flex: none; color: var(--ink-dim); font-size: 0.75rem; }
 </style>
