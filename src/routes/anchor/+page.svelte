@@ -5,8 +5,23 @@
   import { dependentsOf, type ItemState, type Room } from '#lib/anchor/plan.ts';
   import { isComplete, overallPercent, roomPercent, roomState, stateOf, type Snapshot } from '#lib/anchor/progress.ts';
   import { BAND, barRect, HEAD_H, layoutLevels, wrapText } from '#lib/anchor/draw.ts';
+  import TreeGrid from '#lib/anchor/TreeGrid.svelte';
 
   let { data } = $props();
+  // Two tabs: the Anchor build (this work's progress) and the Atlas 10 gap plan (a tree). The first one opens.
+  type TabId = 'work' | 'gap';
+  let tab = $state<TabId>('work');
+  const TABS: { id: TabId; label: string }[] = [
+    { id: 'work', label: 'Anchor app work' },
+    { id: 'gap', label: 'Atlas 10 gap plan' }
+  ];
+  function tabKey(e: KeyboardEvent) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const next = TABS[(TABS.findIndex((t) => t.id === tab) + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length];
+    tab = next.id;
+    document.getElementById(`tab-${next.id}`)?.focus();
+  }
   // Starts from the server's copy, then follows the event stream (ANC-5).
   let snapshot = $state<Snapshot>(untrack(() => data.snapshot));
   let live = $state<'connecting' | 'live' | 'reconnecting'>('connecting');
@@ -67,6 +82,23 @@
 </header>
 
 <main>
+  <div class="tabs" role="tablist" aria-label="Pages" tabindex="-1" onkeydown={tabKey}>
+    {#each TABS as t (t.id)}
+      <button
+        type="button"
+        role="tab"
+        id="tab-{t.id}"
+        class="tab"
+        aria-selected={tab === t.id}
+        aria-controls="panel-{t.id}"
+        tabindex={tab === t.id ? 0 : -1}
+        data-testid="tab-{t.id}"
+        onclick={() => (tab = t.id)}
+      >{t.label}</button>
+    {/each}
+  </div>
+
+  <div class="panel work" role="tabpanel" id="panel-work" aria-labelledby="tab-work" hidden={tab !== 'work'} data-testid="panel-work">
   <section class="summary" aria-labelledby="h-overall">
     <div>
       <h2 id="h-overall">Anchor build progress</h2>
@@ -208,6 +240,16 @@
       </section>
     </aside>
   </div>
+  </div>
+
+  <div class="panel gap" role="tabpanel" id="panel-gap" aria-labelledby="tab-gap" hidden={tab !== 'gap'} data-testid="panel-gap">
+    <section class="gap-card" aria-labelledby="h-gap">
+      <h2 id="h-gap">Atlas 10 gap plan</h2>
+      <p class="dim">What the Atlas 10 displays have that VWR lacks, and the plan to close the gaps. Open a row to see its parts.</p>
+      {#if data.gapMissing}<p class="dim" data-testid="gap-example">This build has no gap plan snapshot, so it shows an example.</p>{/if}
+      <TreeGrid nodes={data.tree} label="Atlas 10 gap plan" />
+    </section>
+  </div>
 </main>
 </div>
 
@@ -273,6 +315,16 @@
   .dim { color: var(--ink-dim); font-size: 0.9rem; }
   .mono { font-family: var(--mono); }
 
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+  .tab { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 14px; color: var(--ink-dim); font-size: 0.8125rem; }
+  .tab:hover { background: none; color: var(--ink); }
+  .tab[aria-selected='true'] { color: var(--ink); border-bottom-color: var(--signal-2); }
+  .tab:focus-visible { outline: 2px solid var(--signal-2); outline-offset: -2px; }
+  .panel { display: grid; gap: 16px; align-content: start; min-height: 0; }
+  .panel[hidden] { display: none; }
+  .gap-card { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  .gap-card :global(.tree-wrap) { flex: 1; min-height: 0; }
+
   .summary { display: grid; grid-template-columns: 1fr auto; gap: 12px 24px; align-items: center; }
   .overall { display: grid; justify-items: end; gap: 2px; }
   .big { font: 700 2.6rem/1 var(--display); color: var(--ink); }
@@ -293,6 +345,9 @@
     .summary { padding: 12px 20px; gap: 6px 24px; }
     .summary h2 { margin-bottom: 2px; }
     .big { font-size: 2.1rem; }
+    .panel.work { min-height: 0; height: 100%; grid-template-rows: auto minmax(0, 1fr); gap: 12px; }
+    .panel.gap { min-height: 0; height: 100%; grid-template-rows: minmax(0, 1fr); }
+    .gap-card { padding: 14px 18px; }
     .layout { min-height: 0; height: 100%; align-items: stretch; gap: 12px; }
     .plan { min-height: 0; display: flex; flex-direction: column; }
     svg { flex: 1; min-height: 0; height: 100%; }

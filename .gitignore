@@ -13,3 +13,5 @@ src/lib/directory.json
 # scripts/build-anchor-plan.ts writes plan.json; scripts/anchor-progress.ts writes progress.json.
 src/lib/anchor/plan.json
 src/lib/anchor/progress.json
+# The Atlas 10 gap plan tab on /anchor (tree.ts): a private snapshot, read the same way as the plan.
+src/lib/anchor/gap-plan.json

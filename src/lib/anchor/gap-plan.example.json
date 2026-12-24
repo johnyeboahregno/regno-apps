@@ -1,0 +1,27 @@
+{
+  "nodes": [
+    {
+      "id": "gaps",
+      "title": "Gaps",
+      "detail": "What is missing, by area",
+      "children": [
+        { "id": "gaps.a", "title": "First area", "size": "M", "detail": "An example gap" },
+        { "id": "gaps.b", "title": "Second area", "size": "S", "detail": "Another example gap" }
+      ]
+    },
+    {
+      "id": "plan",
+      "title": "Plan",
+      "detail": "Work in order",
+      "children": [
+        {
+          "id": "plan.1",
+          "title": "Phase 1",
+          "size": "M",
+          "detail": "An example phase",
+          "children": [{ "id": "plan.1.1", "title": "An example item", "size": "S" }]
+        }
+      ]
+    }
+  ]
+}
