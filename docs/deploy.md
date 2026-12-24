@@ -56,6 +56,14 @@ To manage the runner: `sudo ./svc.sh status` in `~/actions-runner-apps`. Its reg
 
   `npm run package` includes whatever snapshots are present. Without them, `/anchor` shows an example plan.
   After the work plan's phases or "Depends on" column change, rebuild the plan snapshot with `scripts/build-anchor-plan.ts`.
+- **Gap plan snapshot.** The second tab reads `src/lib/anchor/gap-plan.json` (git-ignored, format in
+  [anchor-tabs.md](anchor-tabs.md)). Edit or regenerate it in this clone, then check it with
+  `npx vitest run tests/unit/anchor-tree.test.ts`; a bad snapshot fails that test and the build.
+- **Publishing a snapshot-only change.** A snapshot change is not a commit, so nothing triggers a deploy. Re-run the latest
+  successful `deploy` run on `master` (`gh run rerun <run id>`): it rebuilds this clone, snapshots included, at the same commit.
+- **Keep this clone on `master`.** The deploy job runs `git merge --ff-only origin/master` here. If the clone is left on another
+  branch, a squash-merged PR can't fast-forward and the deploy fails with "Not possible to fast-forward". Work on a branch here
+  only briefly, and switch back to `master` once the branch is pushed.
 - **Live pushes (optional, root, once).** Create the push token and re-run `deploy.sh` so the app reads it. The token is generated
   straight into the Secret, never printed:
 

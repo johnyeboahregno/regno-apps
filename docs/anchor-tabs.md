@@ -1,10 +1,22 @@
 # /anchor tabs and the Atlas 10 gap plan tree
 
+Tickets: #49 (tabs and tree, PR #47), #50 (layout fix, PR #48), #51 (these docs). Requirements ANC-16 to ANC-18 in
+[plans/anchor-progress.md](plans/anchor-progress.md).
+
 `/anchor` (ADR 0006) has two tabs, both behind Sign in with Regno:
 
 1. **Anchor app work**: the progress diagram of the Anchor build, as before (live over SSE).
 2. **Atlas 10 gap plan**: a tree grid (WAI-ARIA `treegrid`) of gaps and the implementation plan, with columns Work, Size and Detail.
    Rows with children open and close; Expand all / Collapse all is above the grid.
+
+## Layout and style
+
+- The tab panels use the page's one-screen layout (ANC-12): on desktop the gap plan card fills the space below the tabs and the
+  grid scrolls inside it, so the page itself never scrolls.
+- `TreeGrid.svelte` is a flex column: the toolbar (Expand all) and the key help keep their own height, and only the grid grows.
+  (It was a CSS grid, which shared spare height with the toolbar row and stretched the button, #50.)
+- Svelte scopes styles per component, so the page's `.page button` style does not reach the tree's button: `TreeGrid.svelte`
+  styles it itself, from the page's colour tokens. The tab rules are written `.page .tab` so they win over `.page button`.
 
 ## Keyboard
 
@@ -13,6 +25,9 @@
   the first child of an open row; Left closes an open row, or moves to the parent; Enter or Space toggles.
 
 ## Data
+
+The content is a private gap analysis and implementation plan: two top-level rows, the gaps by area and the plan by phase. Nothing
+about it belongs in this public repository (ADR 0006, amendment 2026-12-24).
 
 The tree comes from `src/lib/anchor/gap-plan.json`, which is **never committed** (`.gitignore`), like `plan.json` and `progress.json`
 (ADR 0006). `src/lib/anchor/gap-plan.example.json` is the committed example and is used when the snapshot is missing; the page says so.
@@ -25,3 +40,10 @@ tests fail rather than showing a broken tree.
 
 - `tests/unit/anchor-tree.test.ts`: the model (validation, visible rows, expand all).
 - `tests/e2e/anchor.spec.ts`: tab switching and keys, the tree's ARIA attributes, and that the page still fits a 1024×640 screen.
+  It also guards the layout fix: the Expand all button is under 40 px tall and white, the grid sits right under it, and the tabs
+  have no box borders (these checks fail on the styles before #50).
+
+## Updating the content
+
+Edit or regenerate `src/lib/anchor/gap-plan.json` in the server clone, run the tree unit test, then publish it by re-running the
+latest `master` deploy ([deploy.md](deploy.md)).

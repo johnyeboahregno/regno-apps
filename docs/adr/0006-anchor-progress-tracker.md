@@ -53,3 +53,10 @@ from the work plan's "Depends on" column, and the drawing is computed from it: a
 depends on. Because the dependencies are part of the private snapshot, nothing about the plan's structure is committed either;
 the committed example has generic dependencies.
 
+## Amendment, 2026-12-24: a second tab, the gap plan
+`/anchor` gained a second tab, a gap analysis and implementation plan shown as a tree grid (#49). Its content is private in the
+same way as the plan, so the same decision applies: the tree is a snapshot, `src/lib/anchor/gap-plan.json`, that is git-ignored,
+built into the server bundle only (`src/lib/server/anchor-data.ts`) and sent inside the signed-in page. The committed
+`gap-plan.example.json` is generic, and the page says when it is shown. `src/lib/anchor/tree.ts` holds only the model and its
+checks. Like the plan, a changed snapshot reaches the live page with the next build on the server (see `docs/deploy.md`).
+

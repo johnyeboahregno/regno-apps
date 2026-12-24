@@ -28,6 +28,9 @@ with named rooms; the owner asked for levels and relationships instead, ANC-13.)
 | ANC-15 | Regno Corporate style (`design/styles/corporate`): warm paper background, white cards with thin warm borders, 13px body, 14px card titles, 10.5px uppercase labels, 20px between sections, jade for complete and brass for in progress. Scoped to this page, which offers no theme switch; the rest of the app keeps its themes. |
 | ANC-12 | On desktop and tablet (at least 901 × 560) everything fits on one screen and the page never scrolls: the drawing scales to the space left, and the phase's items and the feed scroll inside their own boxes if they are long. Phones stack the panels and scroll. |
 | ANC-13 | No house or room names. Each phase is labelled with its key and goal and sits on a level set by its dependencies: level 0 when it depends on nothing, otherwise one above the highest phase it depends on (`levelsOf` in `plan.ts`). The dependencies are the plan's "Depends on" column (only phase keys count, so "2 (hub)" is phase 2). Within a level, phases are ordered by where their dependencies sit (`layoutLevels` in `draw.ts`). A line runs from each phase up to every phase that needs it, green once the lower phase is complete. Choosing a phase highlights its lines (drawn on top) and lists "Needs first" and "Unlocks", whose chips move to that phase. No phase is greyed out. Unknown dependencies and circles fail the build. |
+| ANC-16 | Two tabs (WAI-ARIA `tablist`): **Anchor app work** (everything above) opens first, and **Atlas 10 gap plan**. Left and Right move between tabs and wrap round; only the selected tab is in the tab order. The tabs are plain text with the selected one underlined. On desktop, either tab still fits one screen (ANC-12). (#49, #47) |
+| ANC-17 | The gap plan tab is a tree grid (WAI-ARIA `treegrid`) with columns Work, Size and Detail. Only the top level shows at first; rows with children open and close by click, Enter or Space; Right opens a row or moves into it, Left closes it or moves to its parent; Up, Down, Home and End move between visible rows; Expand all / Collapse all sits above the grid. Every row has `aria-level`, `aria-posinset` and `aria-setsize`. The grid sits directly under its toolbar and scrolls inside the card. (#49, #50) |
+| ANC-18 | The gap plan's content is a private snapshot, `src/lib/anchor/gap-plan.json`, never committed and only in signed-in responses, like the plan (ANC-10). Without it the committed example is shown and the page says so. A bad snapshot fails the tests and the build. |
 
 ## Work
 1. Layout, plan snapshot builder and Markdown reader, progress logic: unit tests first.
@@ -35,3 +38,5 @@ with named rooms; the owner asked for levels and relationships instead, ANC-13.)
 3. e2e tests (desktop and phone), with the real snapshot and with the example.
 4. Docs: this plan, ADR 0006, `deploy.md`, README.
 5. Ship with the owner's approval. Optional for live pushes: the Secret `regno-apps-progress`, then `deploy.sh` once (root).
+6. Tabs and the gap plan tree (#49, PR #47), its layout fix (#50, PR #48) and these docs (#51): see
+   [docs/anchor-tabs.md](../anchor-tabs.md).
