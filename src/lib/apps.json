@@ -7,6 +7,7 @@
   {"name": "Courtly", "icon": "/icons/apps/courtly.png", "url": "https://play.courtly.win", "summary": "Badminton sessions: fair rotation, court allocation and balanced doubles."},
   {"name": "Dev", "icon": "🛠️", "url": "https://dev.regno.ai", "summary": "Chat-style coding with OpenCode and a live preview panel."},
   {"name": "Family Chat", "icon": "/icons/apps/family-chat.png", "url": "https://familychat.regno.ai", "summary": "Your ChatGPT, Claude and Gemini history in one place, and chat with Claude."},
+  {"name": "House Prices", "icon": "🏠", "url": "https://apps.regno.ai/houseprices", "summary": "Property prices by country, and US metro home values and rents."},
   {"name": "KOVA", "icon": "/icons/apps/kova.png", "url": "https://kova.regno.ai", "summary": "Local-first password manager for you and your family."},
   {"name": "Life Line", "icon": "/icons/apps/life-line.png", "url": "https://lifeline.regno.ai", "summary": "See how you spend your time: a zoomable timeline with insights."},
   {"name": "Mothership", "icon": "/icons/apps/mothership.png", "url": "https://mothership.regno.ai", "summary": "Admin: accounts, app access, Architects and the audit log."},
