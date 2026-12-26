@@ -16,6 +16,8 @@ Hosted like familychat.regno.ai: this server's k3s, behind Cloudflare, Caddy and
   before the sign-in check, so browsers and Google's icon fetcher can read them without signing in.
 - One ingress, with the Traefik middlewares `security-headers` and `holding-page`. There is no Traefik sign-in check any more.
 - No image registry (the agent has no Docker access), as for familychat.
+- The server's disk is kept below kubelet's DiskPressure threshold by the hourly disk guard: see
+  [disk-guard.md](disk-guard.md) (the 2026-12-26 "no available server" outage was a full disk).
 
 ## Sign in with Regno: set up once (root, on the server)
 1. **Register the app at auth.regno.ai.** `regno-oidc-admin add-app` prints the client secret once; it goes straight into the

@@ -1,0 +1,9 @@
+[Unit]
+Description=Regno disk guard: remove oversized build caches so k3s never hits DiskPressure
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/regno-disk-guard
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=30min
