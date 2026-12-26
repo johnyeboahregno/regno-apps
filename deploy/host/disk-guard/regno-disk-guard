@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# regno-disk-guard: keeps this server's root disk clear of build caches so k3s never hits DiskPressure.
+#
+# On 2026-12-26 apps.regno.ai went down ("no available server"): a 117G Angular CLI cache in
+# ~/work/regno-cloud filled / to 91%, kubelet tainted the node disk-pressure:NoSchedule and evicted the pods.
+# The Angular CLI cache never evicts old entries, so it grows with every build. See docs/disk-guard.md.
+#
+# Runs hourly as root from regno-disk-guard.timer. Every setting can be overridden from the environment:
+#   ROOTS               space-separated directories searched for .angular/cache  (default: /home)
+#   CACHE_MAX_BYTES     an Angular cache larger than this is removed            (default: 5 GiB)
+#   CACHE_MAX_AGE_DAYS  an Angular cache untouched for this many days is removed (default: 14)
+#   DOCKER_KEEP         Docker build cache kept by "docker builder prune"        (default: 10GB)
+#   MOUNT               filesystem watched for usage                             (default: /)
+#   HIGH_WATER_PCT      at or above this usage, also prune dangling images and the journal (default: 80)
+#   SKIP_DOCKER=1, SKIP_JOURNAL=1   skip that step (used by the tests)
+#   DRY_RUN=1           print what would be removed, remove nothing
+set -uo pipefail
+
+ROOTS=${ROOTS:-/home}
+CACHE_MAX_BYTES=${CACHE_MAX_BYTES:-5368709120}
+CACHE_MAX_AGE_DAYS=${CACHE_MAX_AGE_DAYS:-14}
+DOCKER_KEEP=${DOCKER_KEEP:-10GB}
+MOUNT=${MOUNT:-/}
+HIGH_WATER_PCT=${HIGH_WATER_PCT:-80}
+DRY_RUN=${DRY_RUN:-0}
+
+log() { echo "disk-guard: $*"; }
+usage_pct() { df --output=pcent "$MOUNT" | tail -1 | tr -dc '0-9'; }
+run() { if [ "$DRY_RUN" = 1 ]; then log "would run: $*"; else "$@"; fi; }
+
+log "start, $MOUNT at $(usage_pct)%"
+
+# 1. Angular CLI caches: too big or stale. Only directories named exactly .angular/cache are touched.
+while IFS= read -r -d '' dir; do
+  bytes=$(du -sb "$dir" 2>/dev/null | cut -f1)
+  bytes=${bytes:-0}
+  stale=$(find "$dir" -maxdepth 0 -mtime +"$CACHE_MAX_AGE_DAYS" -print 2>/dev/null)
+  newest=$(find "$dir" -newermt "-${CACHE_MAX_AGE_DAYS} days" -print -quit 2>/dev/null)
+  reason=""
+  if [ "$bytes" -gt "$CACHE_MAX_BYTES" ]; then
+    reason="size ${bytes} bytes > ${CACHE_MAX_BYTES}"
+  elif [ -n "$stale" ] && [ -z "$newest" ]; then
+    reason="untouched for ${CACHE_MAX_AGE_DAYS}+ days"
+  fi
+  if [ -n "$reason" ]; then
+    log "remove $dir ($reason)"
+    run rm -rf -- "$dir"
+  fi
+done < <(for r in $ROOTS; do [ -d "$r" ] && find "$r" -xdev -type d -path '*/.angular/cache' -prune -print0 2>/dev/null; done)
+
+# 2. Docker build cache above the keep size.
+if [ "${SKIP_DOCKER:-0}" != 1 ] && command -v docker >/dev/null 2>&1; then
+  run docker builder prune -f --keep-storage "$DOCKER_KEEP" >/dev/null 2>&1 || log "docker builder prune failed"
+fi
+
+# k3s images are deliberately never pruned: several apps (project-lex, regno-pipeline) run locally imported images with
+# imagePullPolicy: Never, which cannot be pulled back once deleted. Kubelet deleting them under DiskPressure took those
+# apps down on 2026-12-26; keeping the disk below the kubelet threshold is what protects them.
+
+# 3. Still high: dangling Docker images and the journal. Volumes are never touched (they may hold data).
+pct=$(usage_pct)
+if [ "$pct" -ge "$HIGH_WATER_PCT" ]; then
+  log "WARNING $MOUNT at ${pct}% (>= ${HIGH_WATER_PCT}%), pruning dangling images and the journal"
+  if [ "${SKIP_DOCKER:-0}" != 1 ] && command -v docker >/dev/null 2>&1; then
+    run docker image prune -f >/dev/null 2>&1 || log "docker image prune failed"
+  fi
+  if [ "${SKIP_JOURNAL:-0}" != 1 ] && command -v journalctl >/dev/null 2>&1; then
+    run journalctl --vacuum-size=500M >/dev/null 2>&1 || log "journal vacuum failed"
+  fi
+  pct=$(usage_pct)
+  [ "$pct" -ge "$HIGH_WATER_PCT" ] && log "WARNING $MOUNT still at ${pct}% after cleanup: find what is growing (du -xh --max-depth=2 /)"
+fi
+
+log "done, $MOUNT at $(usage_pct)%"
+exit 0
