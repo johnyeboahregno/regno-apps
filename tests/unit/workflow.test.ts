@@ -54,6 +54,18 @@ describe('.github/workflows/deploy.yml', () => {
     }
   });
 
+  it('puts the server clone on master before fast-forwarding, and stops rather than switch over uncommitted work', () => {
+    const update = deploy.steps.find((s: any) => s.name === 'Update the code on the server').run as string;
+    const dirtyCheck = update.indexOf('git diff --quiet');
+    const checkout = update.indexOf('git checkout --quiet master');
+    const merge = update.indexOf('git merge --ff-only origin/master');
+    expect(dirtyCheck).toBeGreaterThan(-1);
+    expect(update).toMatch(/git diff --cached --quiet/);
+    expect(checkout).toBeGreaterThan(dirtyCheck);
+    expect(merge).toBeGreaterThan(checkout);
+    expect(update).toMatch(/exit 1/);
+  });
+
   it('asks the root job for the deploy, and waits for its result', () => {
     const run = runSteps(deploy);
     expect(run).toMatch(/touch \$JOBS\/trigger\/apps-update/);
